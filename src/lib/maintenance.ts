@@ -67,9 +67,10 @@ const BASE = {
 /** Values that deliberately close the doors. Anything else leaves them open. */
 const CLOSED_FLAGS = new Set(["on", "true", "1", "yes", "y", "maintenance", "closed", "down", "shutdown"]);
 
-/** Forced on for maintenance testing regardless of env vars. */
+/** True only while an operator has explicitly closed the game. */
 export function maintenanceEnabled(): boolean {
-  return true;
+  const flag = (process.env.MAINTENANCE_MODE ?? "").trim().toLowerCase();
+  return CLOSED_FLAGS.has(flag);
 }
 
 /** The full broadcast, including whether it is on right now. */
