@@ -4,6 +4,8 @@ import { initialState, type GameState, type Player, type PullResult } from "@/li
 import type { MaintenanceInfo } from "@/lib/maintenance";
 import { parseBattleMove, replayBattle, simulateBattleMove, type BattleJournal } from "@/lib/battle-session";
 import { battleJournalKey, emptyJournal, parseJournal } from "@/lib/battle-journal";
+import { HttpError, postJson } from "@/lib/http-client";
+import { makePendingRequest, parsePendingRequest, pendingRequestKey, type PendingRequest } from "@/lib/pending-request";
 export type GameResult = { state: GameState; player: Player; message: string; pulls?: PullResult[] };
 export type Action = (action: string, args?: Record<string, unknown>, quiet?: boolean, presentationDelayMs?: number) => Promise<GameResult | null>;
 type GameContextType = { state: GameState; player: Player | null; busy: boolean; loading: boolean; error: boolean; googleEnabled: boolean; maintenance: MaintenanceInfo | null; setMaintenance: (info: MaintenanceInfo | null) => void; action: Action; notify: (text: string, type?: "success" | "error") => void; toast: { text: string; type: "success" | "error" } | null; dismissToast: () => void; setAccount: (player: Player, state: GameState) => void; clearSession: () => void; setGoogleEnabled: (enabled: boolean) => void; sound: boolean; setSound: (sound: boolean) => void; reducedMotion: boolean; setReducedMotion: (value: boolean) => void; };
@@ -28,6 +30,11 @@ export function GameProvider({ children }: { children: ReactNode }) {
   const stateRef = useRef(state);
   const playerRef = useRef(player);
   const journalRef = useRef<BattleJournal | null>(null);
+  const pendingRef = useRef<PendingRequest | null>(null);
+  const clearPending = useCallback((playerId: string) => {
+    pendingRef.current = null;
+    try { localStorage.removeItem(pendingRequestKey(playerId)); } catch {}
+  }, []);
   const maintenanceRef = useRef(maintenance);
   maintenanceRef.current = maintenance;
   const storeJournal = useCallback((p: Player, journal: BattleJournal) => {
@@ -36,6 +43,15 @@ export function GameProvider({ children }: { children: ReactNode }) {
   }, [notify]);
   const setAccount = useCallback((p: Player, saved: GameState) => {
     let next = saved;
+    if (playerRef.current?.id !== p.id) pendingRef.current = null;
+    try {
+      if (!pendingRef.current) {
+        const text = localStorage.getItem(pendingRequestKey(p.id));
+        if (text) pendingRef.current = parsePendingRequest(text);
+      }
+    } catch { clearPending(p.id); }
+    const pending = pendingRef.current;
+    if (pending && (saved.saveMeta?.receipt?.id === pending.input.requestId || pending.input.expectedRevision < (saved.saveMeta?.revision ?? 0))) clearPending(p.id);
     if (saved.lastBattleReceipt) {
       try { localStorage.removeItem(battleJournalKey(p.id, saved.lastBattleReceipt.sessionId)); } catch {}
     }
@@ -57,9 +73,9 @@ export function GameProvider({ children }: { children: ReactNode }) {
     } else journalRef.current = null;
     playerRef.current = p; stateRef.current = next;
     setPlayer(p); setState(next); setError(false); setLoading(false);
-  }, [notify, storeJournal]);
+  }, [notify, storeJournal, clearPending]);
   const clearSession = useCallback(() => {
-    playerRef.current = null; journalRef.current = null;
+    playerRef.current = null; journalRef.current = null; pendingRef.current = null;
     const fresh = initialState(); stateRef.current = fresh;
     setPlayer(null); setState(fresh); setError(false); setLoading(false);
   }, []);
@@ -85,10 +101,18 @@ export function GameProvider({ children }: { children: ReactNode }) {
       }
       const settling = (actionName === "finishStage" || actionName === "retreat") && current.battle?.session && journal;
       const input = settling ? { action: "settleBattle", sessionId: journal.sessionId, version: journal.version, moves: journal.moves, outcome: actionName } : { ...args, action: actionName };
-      const response = await fetch("/api/game", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(input) });
-      const result = await response.json();
-      if (result?.maintenance) { const status = await fetch("/api/status", { cache: "no-store" }).then(r => r.json()).catch(() => null); if (status?.active) setMaintenance(status); }
-      if (!response.ok) throw new Error(result.error || "The operation could not be completed.");
+      let request: Record<string, unknown> = input;
+      if (p && actionName !== "init") {
+        const command = JSON.stringify(input);
+        if (pendingRef.current && pendingRef.current.command !== command) throw new Error("Your previous save needs confirmation. Retry the same action, or reload to check your saved progress before doing something else.");
+        const pending = pendingRef.current ?? makePendingRequest(input, current);
+        pendingRef.current = pending;
+        try { localStorage.setItem(pendingRequestKey(p.id), JSON.stringify(pending)); }
+        catch { notify("Save recovery storage is unavailable. Keep this tab open until your request is confirmed.", "error"); }
+        request = pending.input;
+      }
+      const result = await postJson<GameResult>("/api/game", request);
+      if (p) clearPending(p.id);
       if (settling && p) {
         // Remove only after an acknowledged, atomic settlement. A lost response
         // leaves the transcript retryable; the server receipt prevents payouts twice.
@@ -99,11 +123,20 @@ export function GameProvider({ children }: { children: ReactNode }) {
       if (!quiet && result.message) notify(result.message);
       return result as GameResult;
     } catch (e) {
+      if (e instanceof HttpError) {
+        if (e.maintenance) {
+          const status = await fetch("/api/status", { cache: "no-store" }).then(r => r.json()).catch(() => null);
+          if (status?.active) setMaintenance(status);
+        }
+        // Definite validation/conflict rejections did not apply this request.
+        // Network errors/5xx/429 keep its ID so a manual retry cannot spend twice.
+        if ([400, 401, 409, 413].includes(e.status) && playerRef.current) clearPending(playerRef.current.id);
+      }
       notify(e instanceof Error ? e.message : "Connection lost. Please try again.", "error");
       if (actionName === "init") setError(true);
       return null;
     } finally { mutex.current = false; setBusy(false); }
-  }, [notify, setAccount, storeJournal]);
+  }, [notify, setAccount, storeJournal, clearPending]);
   useEffect(() => {
     if (booted.current) return;
     booted.current = true;
@@ -121,14 +154,17 @@ export function GameProvider({ children }: { children: ReactNode }) {
    * means a reload, which is the point of a restart.
    */
   useEffect(() => {
-    let stop = false;
+    let stop = false, checking = false, checkedAt = 0;
     const check = async () => {
+      if (stop || checking || document.visibilityState === "hidden" || Date.now() - checkedAt < 3000) return;
+      checking = true; checkedAt = Date.now();
       try {
         const response = await fetch("/api/status", { cache: "no-store" });
-        if (!response.ok) return;
+        if (!response.ok && response.status !== 503) return;
         const status = await response.json() as MaintenanceInfo;
         if (!stop && status.active) setMaintenance(status);
       } catch { /* Local turns can continue offline; settlement still needs the server. */ }
+      finally { checking = false; }
     };
     void check();
     const timer = setInterval(check, 15000);

@@ -1,4 +1,5 @@
 "use client";
+import { postJson } from "@/lib/http-client";
 import { useState, type FormEvent, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, BookOpen, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, Clock3, Crosshair, Expand, Gift, Heart, Info, ListChecks, LogIn, LogOut, Mail, MessageCircle, Plus, Radio, RefreshCw, Settings, ShieldCheck, ShoppingBag, Sparkles, Star, UsersRound, Volume2, VolumeX, Zap, Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useState as useBootState } from "react";
@@ -134,14 +135,13 @@ function AccountDialog({ onClose, onSignedOut }: { onClose: () => void; onSigned
     e.preventDefault(); setPending(true); setError("");
     const form = new FormData(e.currentTarget);
     try {
-      const response = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: mode, name: form.get("name"), email: form.get("email"), password: form.get("password") }) });
-      const result = await response.json(); if (!response.ok) throw new Error(result.error);
+      const result = await postJson<import("./game-context").GameResult>("/api/auth", { action: mode, name: form.get("name"), email: form.get("email"), password: form.get("password") });
       setAccount(result.player, result.state); notify(mode === "register" ? "Your account is ready. All guest progress has been linked!" : `Welcome back, ${result.player.name}!`); onClose();
     } catch (e) { setError(e instanceof Error ? e.message : "Unable to sign in."); } finally { setPending(false); }
   }
   async function signOut() {
     setPending(true);
-    try { const response = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) }); if (!response.ok) throw new Error("Could not sign out. Try again."); notify("Signed out. Sign in again to continue."); onSignedOut(); } catch (e) { setError(e instanceof Error ? e.message : "Sign-out failed."); } finally { setPending(false); }
+    try { await postJson("/api/auth", { action: "logout" }); notify("Signed out. Sign in again to continue."); onSignedOut(); } catch (e) { setError(e instanceof Error ? e.message : "Sign-out failed."); } finally { setPending(false); }
   }
   const linked = player && !player.guest;
   return <Modal title={linked ? "Your council ID" : "Your story. Safely saved."} eyebrow={linked ? "ACCOUNT & PROGRESS" : "WELCOME TO THE COUNCIL"} onClose={onClose} className="account-modal">
