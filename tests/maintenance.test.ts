@@ -91,7 +91,7 @@ test("a tab that is already playing gets kicked out", () => {
   assert.match(read("src/components/game-shell.tsx"),
     /if \(maintenance\) return <MaintenanceScreen info=\{maintenance\} onRetry/,
     "the eviction must replace whatever is on screen, including a battle");
-  assert.match(context, /result\?\.maintenance/, "a refused action must also trigger the eviction");
+  assert.match(context, /e\.maintenance/, "a refused action must also trigger the eviction");
 });
 
 test("Penelope stars in the notice and the jumpscare is dismissible", () => {

@@ -39,7 +39,7 @@ function poolConfig(connectionString: string): PoolConfig {
     ...(isSupabase ? { ssl: { rejectUnauthorized: false } } : {}),
     max: Number.isFinite(max) && max > 0 ? max : 1,
     idleTimeoutMillis: 10_000,
-    connectionTimeoutMillis: 10_000,
+    connectionTimeoutMillis: 3_000,
   };
 }
 
@@ -51,6 +51,8 @@ const globalForDb = globalThis as typeof globalThis & {
 // module graph, and a fresh Pool per import would leak connections.
 export const pool = globalForDb.__arenaNextJsPostgresqlPool ?? new Pool(poolConfig(databaseUrl));
 
+// An idle socket disconnect must not become an unhandled EventEmitter error.
+if (!globalForDb.__arenaNextJsPostgresqlPool) pool.on("error", () => console.error("Database idle connection closed; the pool will reconnect on demand."));
 globalForDb.__arenaNextJsPostgresqlPool = pool;
 
 export const db = drizzle(pool);

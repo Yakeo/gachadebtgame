@@ -3,6 +3,7 @@
 // level up, reload survival, account binding, sign out, sign in again.
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 const jar = new Map();
+let revision = 0;
 let failures = 0;
 
 function cookieHeader() {
@@ -19,6 +20,7 @@ function absorb(response) {
   }
 }
 async function call(path, body, expectStatus = 200) {
+  if (path === "/api/game" && body && body.action !== "init") body = { ...body, requestId: crypto.randomUUID(), expectedRevision: revision };
   const response = await fetch(base + path, {
     method: body === undefined ? "GET" : "POST",
     headers: {
@@ -34,7 +36,9 @@ async function call(path, body, expectStatus = 200) {
     console.log(`  ✗ ${path} -> HTTP ${response.status} (wanted ${expectStatus}): ${text.slice(0, 200)}`);
   }
   try {
-    return JSON.parse(text);
+    const parsed = JSON.parse(text);
+    if (parsed.state) revision = parsed.state.saveMeta?.revision ?? 0;
+    return parsed;
   } catch {
     return text;
   }

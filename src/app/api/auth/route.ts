@@ -4,18 +4,22 @@ import { db } from "@/db";
 import { saves, users } from "@/db/schema";
 import { checkAuthLimit, currentUser, hashPassword, logout, newSession, publicPlayer, validateOrigin, verifyPassword } from "@/lib/auth";
 import { initialState } from "@/lib/game-data";
+import { apiError, enterAuthRequest } from "@/lib/server-traffic";
+import { MAX_AUTH_BODY_BYTES, readJsonObject } from "@/lib/traffic-policy";
 export const dynamic = "force-dynamic";
 export async function GET() { return NextResponse.json({ googleEnabled: !!(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET) }); }
 export async function POST(request: Request) {
+  let release: (() => void) | undefined;
   try {
+    release = enterAuthRequest(request);
     validateOrigin(request);
-    const input = await request.json() as Record<string, unknown>;
+    const input = await readJsonObject(request, MAX_AUTH_BODY_BYTES);
     if (input.action === "logout") { await logout(); return NextResponse.json({ ok: true }); }
-    await checkAuthLimit(request);
     const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
     const password = typeof input.password === "string" ? input.password : "";
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) throw new Error("Please enter a valid email address.");
     if (password.length < 8 || password.length > 128) throw new Error("Use a password between 8 and 128 characters.");
+    await checkAuthLimit(request, email);
     let user: typeof users.$inferSelect;
     if (input.action === "register") {
       const name = typeof input.name === "string" ? input.name.trim() : "";
@@ -44,7 +48,6 @@ export async function POST(request: Request) {
     const [save] = await db.select().from(saves).where(eq(saves.userId, user.id)).limit(1);
     return NextResponse.json({ player: publicPlayer(user), state: save.data });
   } catch (error) {
-    const message = error instanceof Error && !error.message.includes("query:") ? error.message : "Unable to save your account. Please try again.";
-    return NextResponse.json({ error: message }, { status: 400 });
-  }
+    return apiError(error, "The account server is busy. Please wait, then check your sign-in before registering again.");
+  } finally { release?.(); }
 }

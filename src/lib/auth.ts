@@ -1,9 +1,11 @@
 import { createHash, randomBytes, scrypt, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies, headers } from "next/headers";
-import { and, eq, gt, sql } from "drizzle-orm";
+import { and, eq, gt } from "drizzle-orm";
 import { db } from "@/db";
-import { authLimits, saves, sessions, users } from "@/db/schema";
+import { saves, sessions, users } from "@/db/schema";
+import { sharedLimit } from "./server-traffic";
+import { positiveInt } from "./traffic-policy";
 import { initialState } from "@/lib/game-data";
 const scryptAsync = promisify(scrypt);
 const COOKIE = "gd_session";
@@ -15,6 +17,15 @@ export async function currentUser() {
   if (!token) return null;
   const [result] = await db.select({ user: users }).from(sessions).innerJoin(users, eq(users.id, sessions.userId)).where(and(eq(sessions.token, hash(token)), gt(sessions.expiresAt, new Date()))).limit(1);
   return result?.user ?? null;
+}
+/** One indexed read for the boot/load path instead of session + save round trips. */
+export async function currentGame() {
+  const token = (await cookies()).get(COOKIE)?.value;
+  if (!token) return null;
+  const [result] = await db.select({ user: users, data: saves.data }).from(sessions)
+    .innerJoin(users, eq(users.id, sessions.userId)).leftJoin(saves, eq(saves.userId, users.id))
+    .where(and(eq(sessions.token, hash(token)), gt(sessions.expiresAt, new Date()))).limit(1);
+  return result ?? null;
 }
 export function publicPlayer(user: typeof users.$inferSelect) { return { id: user.id, name: user.name, email: user.email, guest: user.guest }; }
 export async function newSession(userId: string) {
@@ -42,10 +53,9 @@ export function validateOrigin(request: Request) {
   const host = request.headers.get("x-forwarded-host") || request.headers.get("host");
   if (origin && new URL(origin).host !== host && new URL(origin).host !== new URL(request.url).host) throw new Error("Request origin not allowed.");
 }
-export async function checkAuthLimit(request: Request) {
-  const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "local";
-  const key = hash(`auth:${ip}`);
-  const resetAt = new Date(Date.now() + 10 * 60 * 1000);
-  const [row] = await db.insert(authLimits).values({ key, resetAt }).onConflictDoUpdate({ target: authLimits.key, set: { attempts: sql`case when ${authLimits.resetAt} < now() then 1 else ${authLimits.attempts} + 1 end`, resetAt: sql`case when ${authLimits.resetAt} < now() then ${resetAt}::timestamp else ${authLimits.resetAt} end` } }).returning();
-  if (row.attempts > 20) throw new Error("Too many attempts. Please try again in ten minutes.");
+export async function checkAuthLimit(request: Request, email = "") {
+  // A school/playtest can share one public IP. Keep the aggregate allowance
+  // separate from the much smaller per-credential allowance.
+  await sharedLimit(request, "auth-network", positiveInt(process.env.AUTH_ATTEMPTS_PER_10_MIN, 240, 4000));
+  await sharedLimit(request, "auth-credential", 20, email.trim().toLowerCase());
 }

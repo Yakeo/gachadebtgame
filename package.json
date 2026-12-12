@@ -26,7 +26,9 @@
     "db:studio": "drizzle-kit studio",
     "test:kits": "tsx --test tests/kits.test.ts",
     "test:expressions": "tsx --test tests/expressions.test.ts",
-    "test:gacha": "tsx --test tests/gacha-pool.test.ts"
+    "test:gacha": "tsx --test tests/gacha-pool.test.ts",
+    "test:traffic:api": "node scripts/traffic-api-check.mjs",
+    "load:plan": "node scripts/load-test.mjs"
   },
   "dependencies": {
     "@playwright/test": "^1.64.0",

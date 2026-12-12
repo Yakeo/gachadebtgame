@@ -1,4 +1,5 @@
 "use client";
+import { postJson, readJson } from "@/lib/http-client";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { ArrowRight, Eye, EyeOff, LogIn, ShieldCheck } from "lucide-react";
 import { useGame } from "./game-context";
@@ -22,57 +23,41 @@ export function LoadingScreen({ onComplete }: { onComplete: (next: "title" | "lo
   const [attempt, setAttempt] = useState(0);
   const nextPhase = useRef<"title" | "login" | "game">("title");
   const done = useRef(false);
+  const resumeRequested = useRef(false);
   const card = cards[Math.min(step, cards.length - 1)];
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const authError = params.get("authError");
     const signedIn = params.get("signedIn");
+    if (signedIn) resumeRequested.current = true;
     if (authError || signedIn) window.history.replaceState({}, "", "/");
     if (authError) {
       nextPhase.current = "login";
       notify(authError === "google-not-configured" ? "Google sign-in needs server credentials. Email accounts are available now." : authError === "email-exists" ? "This email already has an account. Sign in with your password first, then connect Google." : "Google sign-in was interrupted. Please try again.", "error");
     }
     let stop = false;
-    const triggerMaintenance = async () => {
-      const status = await fetch("/api/status", { cache: "no-store" }).then(r => r.json()).catch(() => null);
-      if (stop) return;
-      setMaintenance(status ?? {
-        active: true,
-        patch: "0.2",
-        name: "SERVER CONNECTION LOST",
-        headline: "Penelope tripped over the power cord.",
-        message: "The council server is not responding right now. Penelope is holding the door (and a frying pan) while things get sorted out.",
-        eta: "Back as soon as the server wakes up",
-        startedAt: new Date().toISOString(),
-        notes: [
-          { title: "Your save is fine", body: "Levels, potential, pity counters and pull history are untouched." },
-        ],
-        star: { id: "penelope", name: "Penelope", line: "I didn’t break the server. I FIXED it. Loudly." },
-      });
-    };
+    const controller = new AbortController();
     (async () => {
       try {
-        const [health, session, auth] = await Promise.all([
-          fetch("/api/health", { cache: "no-store" }),
-          fetch("/api/game", { cache: "no-store" }),
-          fetch("/api/auth", { cache: "no-store" }),
+        // Maintenance is an operator decision, not a synonym for a busy DB.
+        const status = await fetch("/api/status", { cache: "no-store", signal: controller.signal }).then(r => r.json()).catch(() => null);
+        if (stop) return;
+        if (status?.active) { setMaintenance(status); return; }
+        const [save, flags] = await Promise.all([
+          readJson<{ player: Player | null; state: import("@/lib/game-data").GameState | null }>("/api/game", controller.signal),
+          readJson<{ googleEnabled: boolean }>("/api/auth", controller.signal),
         ]);
-        if (health.ok && session.ok) {
-          const save = await session.json() as { player: Player | null; state: import("@/lib/game-data").GameState | null };
-          const flags = await auth.json().catch(() => ({ googleEnabled: false }));
-          setGoogleEnabled(!!flags.googleEnabled);
-          if (save.player && save.state) setAccount(save.player, save.state);
-          if (signedIn && save.player) nextPhase.current = "game";
-          setServerReady(true);
-          return;
-        }
-        await triggerMaintenance();
+        if (stop) return;
+        setGoogleEnabled(!!flags.googleEnabled);
+        if (save.player && save.state) setAccount(save.player, save.state);
+        if (resumeRequested.current && save.player) nextPhase.current = "game";
+        setServerReady(true);
       } catch {
-        await triggerMaintenance();
+        if (!stop) setServerError(true);
       }
     })();
-    return () => { stop = true; };
+    return () => { stop = true; controller.abort(); };
   }, [attempt, notify, setAccount, setGoogleEnabled, setMaintenance]);
 
   useEffect(() => {
@@ -141,9 +126,7 @@ export function LoginScreen({ onEnter }: { onEnter: () => void }) {
     setPending(true); setError("");
     const form = new FormData(event.currentTarget);
     try {
-      const response = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: mode, name: form.get("name"), email: form.get("email"), password: form.get("password") }) });
-      const result = await response.json();
-      if (!response.ok) throw new Error(result.error || "Unable to sign in.");
+      const result = await postJson<import("./game-context").GameResult>("/api/auth", { action: mode, name: form.get("name"), email: form.get("email"), password: form.get("password") });
       setAccount(result.player, result.state);
       notify(mode === "register" ? "Account created. Your story is saved." : `Welcome back, ${result.player.name}.`);
       onEnter();
@@ -156,8 +139,7 @@ export function LoginScreen({ onEnter }: { onEnter: () => void }) {
   async function switchAccount() {
     setPending(true);
     try {
-      const response = await fetch("/api/auth", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "logout" }) });
-      if (!response.ok) throw new Error("Could not sign out.");
+      await postJson("/api/auth", { action: "logout" });
       clearSession();
     } catch (e) { setError(e instanceof Error ? e.message : "Could not switch accounts."); } finally { setPending(false); }
   }
