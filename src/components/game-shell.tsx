@@ -2,6 +2,8 @@
 import { useState, type FormEvent, type CSSProperties } from "react";
 import { ArrowLeft, ArrowRight, ArrowUpRight, Bell, BookOpen, Check, CheckCheck, ChevronDown, ChevronRight, CircleHelp, Clock3, Crosshair, Expand, Gift, Heart, Info, ListChecks, LogIn, LogOut, Mail, MessageCircle, Plus, Radio, RefreshCw, Settings, ShieldCheck, ShoppingBag, Sparkles, Star, UsersRound, Volume2, VolumeX, Zap, Eye, EyeOff } from "lucide-react";
 import { useCallback, useEffect, useState as useBootState } from "react";
+import { needsFirstOperation, needsTutorialDebrief } from "@/lib/tutorial";
+import { FirstOperationDebrief } from "./first-operation";
 import { StarterUrDialog } from "./starter-ur-dialog";
 import { GameViewport } from "./game-viewport";
 import { GameProvider, useGame } from "./game-context";
@@ -16,7 +18,7 @@ type Dialog = "account" | "settings" | "mail" | "notices" | "daily" | "starter" 
 export default function Game() { return <GameViewport><GameProvider><BootFlow /></GameProvider></GameViewport>; }
 function BootFlow() {
   const [phase, setPhase] = useBootState<"loading" | "title" | "login" | "game">("loading");
-  const { clearSession, maintenance } = useGame();
+  const { clearSession, maintenance, player } = useGame();
   const finishLoading = useCallback((next: "title" | "login" | "game") => setPhase(next), []);
   const signedOut = useCallback(() => { clearSession(); setPhase("login"); }, [clearSession]);
   // A patch went out while this tab was open. Whatever was on screen - a
@@ -26,11 +28,11 @@ function BootFlow() {
   if (phase === "loading") return <LoadingScreen onComplete={finishLoading} />;
   if (phase === "title") return <TitleScreen onStart={() => setPhase("login")} />;
   if (phase === "login") return <LoginScreen onEnter={() => setPhase("game")} />;
-  return <GameShell onSignedOut={signedOut} />;
+  return <GameShell key={player?.id ?? "signed-out"} onSignedOut={signedOut} />;
 }
 function GameShell({ onSignedOut }: { onSignedOut: () => void }) {
   const { state, player, loading, busy, error, action, sound, setSound, notify } = useGame();
-  const [view, setView] = useState<View>("home");
+  const [view, setView] = useState<View>(() => needsFirstOperation(state) ? "campaign" : "home");
   const [history, setHistory] = useState<View[]>([]);
   const [dialog, setDialog] = useState<Dialog>(null);
   const [immersive, setImmersive] = useState(false);
@@ -78,6 +80,12 @@ function GameShell({ onSignedOut }: { onSignedOut: () => void }) {
       {view === "exchange" && <ExchangeView />}
     </main>
     <footer className="bottom-bar"><div className="status-bar"><button className="music-button" onClick={() => setSound(!sound)} title={sound ? "Mute ambient music" : "Play ambient music"}>{sound ? <Volume2 size={13} /> : <VolumeX size={13} />}<span className={`equalizer ${sound ? "playing" : ""}`}><i/><i/><i/><i/></span><span>AFTER SCHOOL <b>—</b> A QUIET AFTERNOON</span></button><span className="build-label">GACHA DEBT <b>/</b> PREVIEW 0.1 · CONCEPT ART</span><span className="online-status"><i className={error ? "offline" : ""} />{loading ? "CONNECTING" : error ? "CONNECTION INTERRUPTED" : player?.guest ? "GUEST SESSION · LINK TO SAVE" : "ACCOUNT SYNCED"}</span></div></footer>
+    {needsTutorialDebrief(state) && <FirstOperationDebrief onContinue={async destination => {
+      if (await action("completeTutorial", {}, true)) {
+        setImmersive(false); setHistory([]); setView("home");
+        if (destination === "starter") setDialog("starter");
+      }
+    }} />}
     {dialog === "starter" && <StarterUrDialog onClose={() => setDialog(null)} onViewRoster={() => { setDialog(null); navigate("characters"); }} />}
     {dialog === "account" && <AccountDialog onClose={() => setDialog(null)} onSignedOut={onSignedOut} />}
     {dialog === "settings" && <SettingsDialog onClose={() => setDialog(null)} openAccount={() => setDialog("account")} />}
@@ -137,7 +145,7 @@ function AccountDialog({ onClose, onSignedOut }: { onClose: () => void; onSigned
   }
   const linked = player && !player.guest;
   return <Modal title={linked ? "Your council ID" : "Your story. Safely saved."} eyebrow={linked ? "ACCOUNT & PROGRESS" : "WELCOME TO THE COUNCIL"} onClose={onClose} className="account-modal">
-    {linked ? <><div className="account-profile"><Avatar id="ynna" /><div><h3>{player.name}</h3><p>{player.email}</p><span><ShieldCheck size={14} /> Account linked · progress synced</span></div></div><div className="account-stats"><div><strong>{state.cleared.length}<small>/25</small></strong><span>STAGES CLEARED</span></div><div><strong>{state.roster.length}</strong><span>CHARACTERS</span></div><div><strong>{state.totalPulls}</strong><span>TOTAL PULLS</span></div></div><p className="muted-text">Your squad, gems, pity counter, upgrades, and campaign progress are saved automatically after every action.</p>{googleEnabled && <a className="secondary-button full-width" href="/api/auth/google">Connect or sign in with Google <ArrowUpRight size={16} /></a>}<button className="secondary-button full-width logout-button" disabled={pending} onClick={signOut}>{pending ? <Spinner /> : <LogOut size={17} />} Sign out</button></> : <>
+    {linked ? <><div className="account-profile"><Avatar id="ynna" /><div><h3>{player.name}</h3><p>{player.email}</p><span><ShieldCheck size={14} /> Account linked · progress synced</span></div></div><div className="account-stats"><div><strong>{state.cleared.length}<small>/25</small></strong><span>STAGES CLEARED</span></div><div><strong>{state.roster.length}</strong><span>CHARACTERS</span></div><div><strong>{state.totalPulls}</strong><span>TOTAL PULLS</span></div></div><p className="muted-text">Your squad, gems, pity counter, upgrades, and campaign progress are saved after account actions and when battle results are confirmed. Battle turns are stored on this device until then.</p>{googleEnabled && <a className="secondary-button full-width" href="/api/auth/google">Connect or sign in with Google <ArrowUpRight size={16} /></a>}<button className="secondary-button full-width logout-button" disabled={pending} onClick={signOut}>{pending ? <Spinner /> : <LogOut size={17} />} Sign out</button></> : <>
       <p className="modal-description">Link an account to keep your squad, your pulls, and every questionable decision. Your current guest progress comes with you.</p><div className="segmented-tabs"><button className={mode === "register" ? "active" : ""} onClick={() => { setMode("register"); setError(""); }}>Create account</button><button className={mode === "login" ? "active" : ""} onClick={() => { setMode("login"); setError(""); }}>Sign in</button></div>
       <form onSubmit={submit} className="auth-form">{mode === "register" && <label>What should we call you?<input name="name" placeholder="Your council name" minLength={2} maxLength={24} required autoComplete="nickname" /></label>}<label>Email address<input name="email" type="email" placeholder="you@example.com" required autoComplete="email" /></label><label>Password<span className="password-field"><input name="password" type={showPassword ? "text" : "password"} placeholder="At least 8 characters" required minLength={8} maxLength={128} autoComplete={mode === "register" ? "new-password" : "current-password"} /><button type="button" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={18} /> : <Eye size={18} />}</button></span></label>{error && <p className="form-error" role="alert">{error}</p>}<button type="submit" className="primary-button full-width" disabled={pending}>{pending ? <Spinner /> : <LogIn size={17} />}{mode === "register" ? "Create account & save progress" : "Sign in to your account"}<ArrowRight size={17} /></button></form><div className="or-divider"><span>OR CONTINUE WITH</span></div><button className="google-button" disabled={!googleEnabled || pending} onClick={() => { window.location.href = "/api/auth/google"; }}><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="#4285F4" d="M21.6 12.2c0-.7-.1-1.5-.2-2.2H12v4.3h5.4a4.6 4.6 0 0 1-2 3v2.8h3.5c2-1.8 2.7-4.5 2.7-7.9Z"/><path fill="#34A853" d="M12 22c2.7 0 5-1 6.8-2.6l-3.5-2.7c-1 .6-2.1 1-3.3 1-2.6 0-4.8-1.8-5.6-4.1H2.8v2.8A10 10 0 0 0 12 22Z"/><path fill="#FBBC05" d="M6.4 13.6a6 6 0 0 1 0-3.2V7.6H2.8a10 10 0 0 0 0 8.8Z"/><path fill="#EA4335" d="M12 6.3c1.5 0 2.8.5 3.8 1.5L19 4.7A10 10 0 0 0 2.8 7.6l3.6 2.8C7.2 8.1 9.4 6.3 12 6.3Z"/></svg>Google</button>{!googleEnabled && <p className="auth-footnote">Google sign-in is awaiting server configuration. Email accounts are fully available.</p>}{mode === "login" && <p className="auth-footnote">Signing in loads that account’s save. To keep this guest session’s progress, create a new account instead.</p>}<div className="privacy-note"><ShieldCheck size={13} /> Encrypted passwords. Private progress. No spam.</div>
     </>}{linked && error && <p className="form-error">{error}</p>}

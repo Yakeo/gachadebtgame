@@ -1,12 +1,12 @@
 import { test, expect } from "@playwright/test";
-import { initialState } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { stages } from "../src/lib/campaign";
 import { applyGameAction } from "../src/lib/game-engine";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const [width, height] of [[1366, 680], [1920, 1080], [390, 844], [844, 390]]) {
   test(`battlefield fills 80% and all vital bars fit at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
-    const seed = initialState();
+    const seed = returningPlayerState();
     seed.squad = ["ynna", "ninette", "edgelord", "solari"];
     seed.roster = seed.squad.map(id => ({ id, level: 40, potential: 0, duplicates: 0 }));
     seed.cleared = stages.map(stage => stage.id);

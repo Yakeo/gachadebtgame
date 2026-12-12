@@ -1,7 +1,8 @@
 import { test, expect } from "@playwright/test";
 import { readFileSync } from "node:fs";
 import { createHash } from "node:crypto";
-import { initialState, characterById } from "../src/lib/game-data";
+import { characterById } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 import { modelUrl } from "../src/lib/model-art";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
@@ -9,7 +10,7 @@ const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const width of [1366, 390]) {
   test(`cameos use the redrawn, versioned battle sprites at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
-    const seed = initialState();
+    const seed = returningPlayerState();
     seed.roster = ["chen", "hokusai", "altria", "morrow"].map(id => ({ id, level: 10, potential: 0, duplicates: 0 }));
     seed.squad = seed.roster.map(c => c.id);
     const state = applyGameAction(seed, { action: "startBattle", id: "1-1" }, () => .8).state;

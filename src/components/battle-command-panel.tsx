@@ -6,12 +6,15 @@ import { BATTLE_COMMANDS, commandDetails, type BattleCommand } from "@/lib/battl
 import { Chibi } from "./ui";
 
 const icons = { attack: Swords, skill: WandSparkles, guard: Shield, ultimate: Sparkles };
-export function BattleCommandPanel({ character, actor, targetName, locked, compact = false, onInspect, onActivate }: {
+export function BattleCommandPanel({ character, actor, targetName, locked, compact = false, onInspect, onActivate, onInspectionChange, initialCommand = "skill" }: {
   character: Character; actor: Combatant; targetName: string;
+  initialCommand?: BattleCommand;
+  onInspectionChange?: (expanded: boolean) => void;
   compact?: boolean; locked: boolean; onInspect: () => void; onActivate: (command: BattleCommand) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
-  const [selected, setSelected] = useState<BattleCommand>("skill");
+  const [selected, setSelected] = useState<BattleCommand>(initialCommand);
+  useEffect(() => { onInspectionChange?.(expanded && !locked); }, [expanded, locked, onInspectionChange]);
   // An external lock (auto combat, pause, or a pending request) also dismisses
   // inspection. Do not let the old description pop back up between attacks.
   if (locked && expanded) setExpanded(false);

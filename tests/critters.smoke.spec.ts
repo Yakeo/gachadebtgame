@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { initialState, type GameState } from "../src/lib/game-data";
+import { type GameState } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { critterDefinitions } from "../src/lib/critter-data";
 import { applyGameAction } from "../src/lib/game-engine";
 import { stages } from "../src/lib/campaign";
@@ -23,7 +24,7 @@ async function mock(page: import("@playwright/test").Page, seed: GameState) {
 for (const width of [1440, 390]) {
   test(`all ten critters have real illustrations and models in the roster at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const seed = initialState();
+    const seed = returningPlayerState();
     seed.roster.push(...critterDefinitions.map(c => ({ id: c.id, level: 10, potential: 0, duplicates: 0 })), { id: "pip", level: 22, potential: 2, duplicates: 1 });
     await mock(page, seed);
     await page.locator(".characters-tile").click();
@@ -43,7 +44,7 @@ for (const width of [1440, 390]) {
   });
   test(`critter models and mushroom enemies load in battle at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const seed = initialState(); seed.squad = ["kidjester", "mreats", "takobuddy", "mrhide"];
+    const seed = returningPlayerState(); seed.squad = ["kidjester", "mreats", "takobuddy", "mrhide"];
     seed.roster = seed.squad.map(id => ({ id, level: 10, potential: 0, duplicates: 0 }));
     seed.cleared = stages.slice(0, 5).map(s => s.id);
     await mock(page, applyGameAction(seed, { action: "startBattle", id: "2-1" }, () => .5).state);
@@ -60,7 +61,7 @@ for (const width of [1440, 390]) {
   });
 }
 test("rates show ten active SRs and actual pulls reveal their models", async ({ page }) => {
-  await mock(page, initialState());
+  await mock(page, returningPlayerState());
   await page.locator(".recruit-tile").click();
   await page.getByRole("button", { name: "Rates & details" }).click();
   await expect(page.locator(".rates-pool-row:has(.rarity-SR) .rates-pool-item")).toHaveCount(10);

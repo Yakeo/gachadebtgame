@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { initialState, characterById } from "../src/lib/game-data";
+import { characterById } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const width of [1440, 390]) {
   test(`Black Souls URs have real splash art and functional battle sprites at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
     await page.addInitScript(() => localStorage.setItem("gd-motion", "true"));
-    let state = initialState();
+    let state = returningPlayerState();
     state.roster.push(...["grimm", "redhood"].map(id => ({ id, level: 10, potential: 0, duplicates: 0 })));
     await page.route("**/api/**", async route => {
       if (!route.request().url().includes("/api/game")) return route.fulfill({ json: { googleEnabled: false } });

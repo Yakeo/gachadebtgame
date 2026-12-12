@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { initialState } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 import { BATTLE_COMMANDS } from "../src/lib/battle-commands";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
@@ -7,7 +7,7 @@ const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const width of [1440, 390]) for (const command of BATTLE_COMMANDS) {
   test(`${command} dismisses info before the request resolves at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    let state = applyGameAction(initialState(), { action: "startBattle", id: "1-1" }, () => .8).state;
+    let state = applyGameAction(returningPlayerState(), { action: "startBattle", id: "1-1" }, () => .8).state;
     state.battle!.allies.forEach(ally => ally.energy = 100);
     let actions = 0;
     let release: (() => void) | undefined;

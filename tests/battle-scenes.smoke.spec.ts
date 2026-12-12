@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { initialState } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 import { stages } from "../src/lib/campaign";
 import { sceneForStage } from "../src/lib/battle-scenes";
@@ -9,7 +9,7 @@ for (const [width, height] of [[1366, 680], [390, 844], [844, 390]]) {
   test(`grounded teams and story-location art at ${width}x${height}`, async ({ page }) => {
     await page.setViewportSize({ width, height });
     let stageId = "1-1";
-    const seed = initialState();
+    const seed = returningPlayerState();
     seed.squad = ["ynna", "ninette", "edgelord", "solari"];
     seed.roster = seed.squad.map(id => ({ id, level: 40, potential: 0, duplicates: 0 }));
     seed.cleared = stages.map(s => s.id);
