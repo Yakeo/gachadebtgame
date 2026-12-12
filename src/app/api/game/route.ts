@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { randomInt } from "node:crypto";
+import { randomInt, randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { db } from "@/db";
 import { saves } from "@/db/schema";
 import { createGuest, currentUser, publicPlayer, validateOrigin } from "@/lib/auth";
-import { applyGameAction, regenerateEnergy } from "@/lib/game-engine";
+import { regenerateEnergy } from "@/lib/game-engine";
 import { MAINTENANCE_BLOCK_MESSAGE, maintenanceEnabled } from "@/lib/maintenance";
+import { applySavedGameAction, BATTLE_VERSION } from "@/lib/battle-session";
 export const dynamic = "force-dynamic";
 export async function GET() {
   try {
@@ -30,7 +31,7 @@ export async function POST(request: Request) {
     const result = await db.transaction(async tx => {
       const [save] = await tx.select().from(saves).where(eq(saves.userId, userId)).for("update");
       if (!save) throw new Error("Your save is missing. Please sign in again.");
-      const output = applyGameAction(save.data, input, () => randomInt(0, 1000000) / 1000000);
+      const output = applySavedGameAction(save.data, input, () => randomInt(0, 1000000) / 1000000, () => ({ id: randomUUID(), seed: randomInt(0, 4294967296), version: BATTLE_VERSION }));
       await tx.update(saves).set({ data: output.state, updatedAt: new Date() }).where(eq(saves.userId, userId));
       return output;
     });

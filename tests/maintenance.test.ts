@@ -95,7 +95,7 @@ test("a tab that is already playing gets kicked out", () => {
 });
 
 test("Penelope stars in the notice and the jumpscare is dismissible", () => {
-  assert.match(screen, /\/images\/faces\/penelope-shocked\.png/, "the scare must use Penelope's face");
+  assert.match(screen, /className="penelope-scare-face"[\s\S]*?src="\/images\/keyart-penelope\.webp"/, "the scare must use the current Penelope art");
   assert.match(screen, /\/images\/keyart-penelope\.webp/, "the notice must show Penelope");
   assert.match(screen, /className=\{`penelope-scare \$\{shake \? "calm" : ""\}`\}/);
   assert.match(screen, /onClick=\{\(\) => setPhase\("notice"\)\}/, "tapping must end the scare");

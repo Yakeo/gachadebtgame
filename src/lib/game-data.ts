@@ -1,3 +1,4 @@
+import type { BattleReceipt, BattleSession } from "./battle-session";
 import { critterDefinitions, critterQuotes } from "./critter-data";
 import { baseStatBlock, type CombatClass } from "./character-stats";
 import { byRarity, RARITY_ORDER, RARITY_RANK, RARITY_TIERS, type RarityTier } from "./rarity";
@@ -628,8 +629,8 @@ export type OwnedCharacter = { id: string; level: number; potential: number; dup
 export type Combatant = { id: string; name: string; hp: number; maxHp: number; energy: number; attack: number; defense: number; speed?: number; level?: number; sprite?: string; guard?: boolean; boss?: boolean; shield?: number; audited?: boolean; stunned?: boolean };
 export type InitiativeEntry = { side: "ally" | "enemy"; id: string; score: number; roll?: number };
 export type EnemyAction = { actor: string; target?: string; damage?: number; skipped?: boolean };
-export type Battle = { initiative?: InitiativeEntry[]; initiativeIndex?: number; enemyActions?: EnemyAction[]; balanceVersion?: number; stageId: string; enemies: Combatant[]; allies: Combatant[]; turn: number; active: number; status: "active" | "victory" | "defeat"; log: string[]; lastHit?: { target: string; amount: number; critical: boolean }; streak?: number };
-export type GameState = { starterUrClaimed?: string | null; gems: number; credits: number; energy: number; energyAt: number; pity: number; totalPulls: number; roster: OwnedCharacter[]; squad: string[]; cleared: string[]; claimed: string[]; lastDaily: string | null; battle: Battle | null; pullHistory: { id: string; date: string; rarity: Rarity }[]; choices: Record<string, string>; companion: string };
+export type Battle = { session?: BattleSession; initiative?: InitiativeEntry[]; initiativeIndex?: number; enemyActions?: EnemyAction[]; balanceVersion?: number; stageId: string; enemies: Combatant[]; allies: Combatant[]; turn: number; active: number; status: "active" | "victory" | "defeat"; log: string[]; lastHit?: { target: string; amount: number; critical: boolean }; streak?: number };
+export type GameState = { lastBattleReceipt?: BattleReceipt; starterUrClaimed?: string | null; gems: number; credits: number; energy: number; energyAt: number; pity: number; totalPulls: number; roster: OwnedCharacter[]; squad: string[]; cleared: string[]; claimed: string[]; lastDaily: string | null; battle: Battle | null; pullHistory: { id: string; date: string; rarity: Rarity }[]; choices: Record<string, string>; companion: string };
 export type Player = { id: string; name: string; email: string | null; guest: boolean };
 export type PullResult = { id: string; rarity: Rarity; duplicate: boolean; guaranteed: boolean };
 /**

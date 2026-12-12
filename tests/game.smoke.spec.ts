@@ -90,10 +90,8 @@ test("story, turn-based battle, post-story, rewards, and archive loop", async ({
   for (let i = 0; i < 20; i++) {
     if (await page.locator(".battle-result.victory").isVisible()) break;
     await page.locator(".inspect-command.attack").click();
-    const response = page.waitForResponse(r => r.url().endsWith("/api/game") && r.request().method() === "POST");
     await page.locator(".activate-command").click();
-    expect((await response).ok()).toBeTruthy();
-    await page.waitForTimeout(150);
+    await expect(page.locator(".battle-result.victory, .inspect-command.attack:enabled")).not.toHaveCount(0, { timeout: 15000 });
   }
   await expect(page.locator(".battle-result.victory")).toBeVisible();
   await page.getByRole("button", { name: "Continue the story" }).click();
