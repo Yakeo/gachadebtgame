@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { initialState, characterById, type GameState } from "../src/lib/game-data";
+import { characterById, type GameState } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 const recruits = ["angelina", "byte", "shroom", "bluecap", "reroom", "cat", "sentry"];
@@ -20,7 +21,7 @@ async function mock(page: import("@playwright/test").Page, seed: GameState) {
 for (const width of [1440, 390]) {
   test(`all formerly incomplete recruits load both layers at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const seed = initialState();
+    const seed = returningPlayerState();
     seed.roster.push(...recruits.map(id => ({ id, level: 10, potential: 0, duplicates: 0 })));
     await mock(page, seed); await page.locator(".characters-tile").click();
     for (const id of recruits) {
@@ -36,7 +37,7 @@ for (const width of [1440, 390]) {
   });
   test(`supplied mushrooms and completed recruit models render in combat at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const seed = initialState(); seed.squad = ["angelina", "byte", "cat", "sentry"];
+    const seed = returningPlayerState(); seed.squad = ["angelina", "byte", "cat", "sentry"];
     seed.roster = seed.squad.map(id => ({ id, level: 10, potential: 0, duplicates: 0 }));
     seed.cleared = ["1-1", "1-2", "1-3", "1-4", "1-5"];
     const battle = applyGameAction(seed, { action: "startBattle", id: "2-1" }, () => .5).state;
@@ -53,7 +54,7 @@ for (const width of [1440, 390]) {
   });
 }
 test("extra supplied mushroom variants and terminal are real images, not SVG fallbacks", async ({ page }) => {
-  const seed = initialState();
+  const seed = returningPlayerState();
   seed.cleared = ["1-1", "1-2", "1-3", "1-4", "1-5"];
   seed.roster.forEach(c => { c.level = 10; });
   const battle = applyGameAction(seed, { action: "startBattle", id: "2-1" }, () => .5).state;

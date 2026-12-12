@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { characters, initialState, missions } from "../src/lib/game-data";
+import { characters, missions } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { stages } from "../src/lib/campaign";
 import { applyGameAction } from "../src/lib/game-engine";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
@@ -7,7 +8,7 @@ const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const width of [1440, 390]) {
   test(`returning guest sees earned milestones and receives both currencies at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    let state = initialState(); delete state.starterUrClaimed;
+    let state = returningPlayerState(); delete state.starterUrClaimed;
     state.roster = characters.slice(0, 15).map((c, i) => ({ id: c.id, level: i === 0 ? 30 : 1, potential: 0, duplicates: 0 }));
     state.cleared = stages.slice(0, 15).map(s => s.id);
     state.totalPulls = 100; state.pity = 19; state.gems = 2000; state.credits = 4321;

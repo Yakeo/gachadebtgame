@@ -1,11 +1,11 @@
 import { test, expect } from "@playwright/test";
-import { initialState } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const width of [1440, 390]) {
   test(`vibrant loading art and quick authoritative D20 opening at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    const seed = initialState();
+    const seed = returningPlayerState();
     const state = applyGameAction(seed, { action: "startBattle", id: "1-1" }, () => .5).state;
     await page.addInitScript(() => {
       localStorage.setItem("gd-motion", "false");

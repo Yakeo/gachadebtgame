@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
-import { initialState, characterById } from "../src/lib/game-data";
+import { characterById } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 import { stages } from "../src/lib/campaign";
 import { sceneForStage } from "../src/lib/battle-scenes";
@@ -8,7 +9,7 @@ const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const width of [1440, 390]) {
   test(`inspect skills without acting at ${width}px, then explicitly activate`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    let state = applyGameAction(initialState(), { action: "startBattle", id: "1-1" }, () => .8).state;
+    let state = applyGameAction(returningPlayerState(), { action: "startBattle", id: "1-1" }, () => .8).state;
     let actions = 0;
     const actor = characterById(state.battle!.allies[0].id);
     await page.route("**/api/**", async route => {
@@ -44,7 +45,7 @@ for (const width of [1440, 390]) {
 }
 
 test("every campaign chapter actually renders its own anime environment", async ({ page }) => {
-  const seed = initialState();
+  const seed = returningPlayerState();
   seed.roster.forEach(c => c.level = 40);
   seed.cleared = stages.map(s => s.id);
   let chapter = 1;

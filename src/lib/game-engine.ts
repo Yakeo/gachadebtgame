@@ -143,6 +143,18 @@ export function applyGameAction(original: GameState, input: Record<string, unkno
   const id = typeof input.id === "string" ? input.id : "";
   switch (input.action) {
     case "init": break;
+    case "skipTutorial": {
+      if (state.battle) throw new Error("Finish or retreat from your battle before leaving orientation.");
+      if (state.tutorial === "first-operation") state.tutorial = "complete";
+      message = "Orientation skipped. You can start 1-1 from Campaign whenever you are ready.";
+      break;
+    }
+    case "completeTutorial": {
+      if (state.battle || !state.cleared.includes("1-1")) throw new Error("Finish 1-1 and save its rewards first.");
+      if (state.tutorial === "debrief" || state.tutorial === "first-operation") state.tutorial = "complete";
+      message = "Orientation complete. Welcome to the council, President!";
+      break;
+    }
     case "starterUr": {
       if (state.starterUrClaimed) throw new Error("Your free UR selector has already been claimed.");
       if (state.battle) throw new Error("Finish or retreat from your battle before claiming your UR.");
@@ -687,6 +699,7 @@ export function applyGameAction(original: GameState, input: Record<string, unkno
         const recruit = b.stageId === "1-4" ? "penelope" : b.stageId === "2-2" ? "purp" : b.stageId === "3-2" ? "solari" : b.stageId === "3-5" ? "ruta" : null;
         if (recruit && !state.roster.some(o => o.id === recruit)) state.roster.push({ id: recruit, level: 5, potential: 0, duplicates: 0 });
       }
+      if (b.stageId === "1-1" && state.tutorial === "first-operation") state.tutorial = "debrief";
       state.battle = null;
       message = first ? `First clear! +200 gems and +${credits.toLocaleString()} credits. Next stage unlocked.` : `Stage cleared! +${credits.toLocaleString()} credits.`;
       break;

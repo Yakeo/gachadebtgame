@@ -1,12 +1,13 @@
 import { test, expect } from "@playwright/test";
-import { initialState, WELCOME_MISSION } from "../src/lib/game-data";
+import { WELCOME_MISSION } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 
 for (const width of [1440, 390]) {
   test(`existing guest can claim the welcome mission once at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 900 });
-    let state = initialState(); delete state.starterUrClaimed;
+    let state = returningPlayerState(); delete state.starterUrClaimed;
     state.gems = 123; state.totalPulls = 7; state.pity = 7;
     state.cleared = ["1-1"]; state.claimed = ["first-stage"];
     let claims = 0;

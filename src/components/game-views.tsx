@@ -11,6 +11,8 @@ import { CLASS_PROFILES } from "@/lib/character-stats";
 import { campaignCredits, chapterMinimumLevel, recommendedLevel, squadAverageLevel } from "@/lib/campaign-balance";
 import { LevelUpgrade } from "./level-upgrade";
 import { Avatar, Battlefield, Chibi, Credit, EmptyState, Gem, Modal, ProgressBar, Spinner } from "./ui";
+import { needsFirstOperation } from "@/lib/tutorial";
+import { FirstOperationBrief } from "./first-operation";
 import { BattleScreen, StoryScreen } from "./story-battle";
 export function ViewHeading({ eyebrow, title, description, number, children }: { eyebrow: string; title: string; description?: string; number: string; children?: React.ReactNode }) { return <div className="view-heading"><div><p className="eyebrow"><span className="blue-dash" />{eyebrow}</p><h1>{title}<span className="title-period">.</span></h1>{description && <p className="view-description">{description}</p>}</div><div className="view-heading-right">{children}<span className="section-number">{number}</span></div></div>; }
 export function CampaignView({ onImmersive, onMainMenu }: { onImmersive: (immersive: boolean) => void; onMainMenu: () => void }) {
@@ -18,7 +20,7 @@ export function CampaignView({ onImmersive, onMainMenu }: { onImmersive: (immers
   const nextStage = stages[Math.min(state.cleared.length, 24)];
   const [chapterId, setChapterId] = useState(nextStage.chapter);
   const [selected, setSelected] = useState(state.battle ? stageById(state.battle.stageId)! : nextStage);
-  const [phase, setPhase] = useState<"map" | "pre" | "battle" | "post">(state.battle ? "battle" : "map");
+  const [phase, setPhase] = useState<"map" | "orientation" | "pre" | "battle" | "post">(state.battle ? "battle" : needsFirstOperation(state) ? "orientation" : "map");
   // Tell the shell when a focused scene is on screen so it can lock navigation.
   useEffect(() => { onImmersive(phase !== "map"); return () => onImmersive(false); }, [phase, onImmersive]);
   const chapter = chapters[chapterId - 1];
@@ -30,7 +32,8 @@ export function CampaignView({ onImmersive, onMainMenu }: { onImmersive: (immers
   const squadLevel = squadAverageLevel(state);
   const underleveled = !cleared && squadLevel < requiredLevel;
   async function start() { const result = await action("startBattle", { id: selected.id }, true); if (result) setPhase("battle"); }
-  async function finish() { const result = await action("finishStage"); if (result) { const next = stages[Math.min(result.state.cleared.length, 24)]; setSelected(next); setChapterId(next.chapter); setPhase("map"); } }
+  async function finish() { const result = await action("finishStage"); if (result) { if (result.state.tutorial === "debrief") { onMainMenu(); return; } const next = stages[Math.min(result.state.cleared.length, 24)]; setSelected(next); setChapterId(next.chapter); setPhase("map"); } }
+  if (phase === "orientation") return <FirstOperationBrief onBegin={() => { setSelected(stages[0]); setPhase("pre"); }} onSkip={async () => { if (await action("skipTutorial", {}, true)) { setPhase("map"); onMainMenu(); } }} />;
   if (phase === "pre" || phase === "post") return <StoryScreen stage={selected} phase={phase} onComplete={phase === "pre" ? start : finish} onBack={() => setPhase(phase === "post" ? "battle" : "map")} busy={busy} />;
   if (phase === "battle" && state.battle) return <BattleScreen battle={state.battle} stage={stageById(state.battle.stageId)!} onStory={() => { setSelected(stageById(state.battle!.stageId)!); setPhase("post"); }} onMainMenu={async () => { if (await action("retreat")) { setPhase("map"); onMainMenu(); } }} onRetreat={async () => { if (await action("retreat")) setPhase("map"); }} />;
   return <section className="page-view campaign-view"><ViewHeading eyebrow="MAIN STORY / CAMPAIGN" title="Every debt has a story" description="An empty treasury. An unlikely squad. A future worth fighting for." number="01"><span className="subtle-counter"><CheckCheck size={16} />{state.cleared.length} / 25 STAGES CLEARED</span></ViewHeading>

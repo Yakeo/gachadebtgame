@@ -1,5 +1,5 @@
 import { test, expect } from "@playwright/test";
-import { initialState } from "../src/lib/game-data";
+import { returningPlayerState } from "./fixtures/returning-player";
 import { applySavedGameAction, BATTLE_VERSION } from "../src/lib/battle-session";
 import { battleJournalKey } from "../src/lib/battle-journal";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
@@ -7,7 +7,7 @@ const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 for (const width of [1366, 390]) {
   test(`local hit feedback, refresh recovery, and retry-safe end save at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 768 });
-    const seed = initialState(); seed.roster.forEach(c => c.level = 40);
+    const seed = returningPlayerState(); seed.roster.forEach(c => c.level = 40);
     const newSession = () => ({ id: "local-battle-test", version: BATTLE_VERSION, seed: 987654321 });
     let saved = applySavedGameAction(seed, { action: "startBattle", id: "1-1" }, () => .8, newSession).state;
     const originalHp = saved.battle!.enemies[0].hp;

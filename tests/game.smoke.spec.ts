@@ -12,6 +12,7 @@ async function reachLogin(page: import("@playwright/test").Page) {
 async function enterAsGuest(page: import("@playwright/test").Page) {
   await reachLogin(page);
   await page.getByRole("button", { name: "Just looking? Play as guest" }).click();
+  await page.getByRole("button", { name: "I know the basics — explore instead" }).click();
   await expect(page.locator(".online-status")).toContainText("GUEST SESSION", { timeout: 15000 });
 }
 async function goHome(page: import("@playwright/test").Page) {
@@ -25,6 +26,7 @@ test("main menu, recruitment, upgrades, account binding, and session restoration
   await page.setViewportSize({ width: 1440, height: 900 });
   await reachLogin(page);
   await page.getByRole("button", { name: "Just looking? Play as guest" }).click();
+  await page.getByRole("button", { name: "I know the basics — explore instead" }).click();
   await expect(page.locator(".online-status")).toContainText("GUEST SESSION");
   await expect(page.locator(".campaign-tile")).toBeVisible();
   await expect(page.locator(".home-keyart")).toBeVisible();
