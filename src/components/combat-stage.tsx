@@ -5,6 +5,8 @@ import { characterById, characters, type Battle } from "@/lib/game-data";
 import { combatLessons, needsFirstOperation } from "@/lib/tutorial";
 import { campaignCredits } from "@/lib/campaign-balance";
 import { attackRangeOf, isRanged, projectileKindOf, type ProjectileKind } from "@/lib/attack-range";
+import { signatureProjectileOf, type ProjectileIdentity } from "@/lib/character-projectiles";
+import { ProjectileArt } from "./projectile-art";
 import { stages, type Stage } from "@/lib/campaign";
 import { sceneForStage } from "@/lib/battle-scenes";
 import { SpriteFooting } from "./sprite-footing";
@@ -91,12 +93,15 @@ function CombatSprite({ id, label, pose, side }: { id: string; label?: string; p
   // swaps their rig's lunge for a cast, and the element that carries the shot.
   const range = known ? attackRangeOf(id) : "melee";
   const projectile: ProjectileKind | undefined = known && range === "ranged" ? projectileKindOf(id) : undefined;
+  const signature = projectile ? signatureProjectileOf(id) : undefined;
   return <div className={`sprite-stage pose-${pose} side-${side} is-${range}`} data-character={id}
     data-enemy={SLIME_IDS.has(id) ? "slime" : undefined} data-anim={pose}
     data-projectile={projectile} data-range={range}
-    style={known ? { "--character-color": characterById(id).color } as CSSProperties : undefined}>
+    style={known ? { "--character-color": characterById(id).color, "--shot-accent": signature?.accent, "--shot-lift": `${signature?.lift ?? 0}px` } as CSSProperties : undefined}>
     <div className="sprite-fx" aria-hidden="true"><i /><i /><i /><i /><i /></div>
-    {projectile && <span className="sprite-projectile" data-kind={projectile} aria-hidden="true" />}
+    {projectile && <span className="sprite-projectile" data-kind={projectile} data-signature={signature ? id : undefined} data-motion={signature?.motion} aria-hidden="true">
+      {signature && <span className="signature-shot-direction"><span className="signature-shot-body"><ProjectileArt id={id as ProjectileIdentity} /></span></span>}
+    </span>}
     <div className="sprite-rig"><SpriteFooting id={id} label={label} /></div>
   </div>;
 }
@@ -188,10 +193,25 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
         const landX = t.left + t.width * (fromRight ? 0.72 : 0.28);
         const travel = `${Math.round(landX - (a.left + a.width / 2))}px`;
         if (ranged) {
-          // The projectile leaves from chest height and meets the enemy there,
-          // rather than being dragged down to their feet like a walking sprite.
-          unit.style.setProperty("--shot-x", travel);
-          unit.style.setProperty("--shot-y", `${Math.round(t.top + t.height * 0.46 - (a.top + a.height * 0.46))}px`);
+          // Aim at the visible art, not transparent image padding or the
+          // letterbox above a short creature. Footing already measures alpha.
+          const bodyPoint = (stage: Element) => {
+            const footing = stage.querySelector<HTMLElement>(".sprite-footing");
+            const rect = (footing?.querySelector(".sprite-art") ?? footing ?? stage).getBoundingClientRect();
+            return {
+              x: rect.left + (parseFloat(footing?.style.getPropertyValue("--body-center-x") ?? "") * rect.width / (footing?.offsetWidth || rect.width) || rect.width / 2),
+              y: rect.top + (parseFloat(footing?.style.getPropertyValue("--body-center-y") ?? "") * rect.height / (footing?.offsetHeight || rect.height) || rect.height * .46),
+            };
+          };
+          const source = bodyPoint(art), destination = bodyPoint(prey);
+          const shotX = Math.round(destination.x - source.x);
+          const shotY = Math.round(destination.y - source.y);
+          unit.style.setProperty("--shot-origin-x", `${source.x - a.left}px`);
+          unit.style.setProperty("--shot-origin-y", `${source.y - a.top}px`);
+          unit.style.setProperty("--shot-x", `${shotX}px`);
+          unit.style.setProperty("--shot-y", `${shotY}px`);
+          unit.style.setProperty("--shot-facing", shotX < 0 ? "-1" : "1");
+          unit.style.setProperty("--shot-angle", `${Math.atan2(shotY, Math.abs(shotX)) * 180 / Math.PI}deg`);
           unit.classList.add("is-firing");
           setTimeout(() => unit.classList.remove("is-firing"), POSE_HOLD_MS);
         } else {
