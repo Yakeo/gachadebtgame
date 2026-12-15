@@ -1271,16 +1271,16 @@
    combat-stage.tsx - the same frame the melee dash lands on. Hit reactions,
    impact flashes and damage numbers therefore stay in sync for both.
 
-   The projectile's look comes from data-kind, set per character in
-   src/lib/attack-range.ts, so the archer shoots an arrow and the librarian
-   throws a card. */
+   Signature silhouettes and motion come from character-projectiles.ts.
+   data-kind retains a generic fallback for future recruits. */
 
-.sprite-projectile{position:absolute;left:50%;top:46%;width:0;height:0;z-index:6;opacity:0;pointer-events:none}
-.sprite-stage.is-firing .sprite-projectile{animation:shot-volley 1.05s cubic-bezier(.42,0,.18,1) both}
+.sprite-projectile{position:absolute;left:var(--shot-origin-x,50%);top:var(--shot-origin-y,46%);width:0;height:0;z-index:6;opacity:0;pointer-events:none}
+.combat-unit.is-firing{z-index:9}
+.combat-unit.is-firing .sprite-projectile{animation:shot-volley 1.05s cubic-bezier(.42,0,.18,1) both}
 @keyframes shot-volley{
   0%{opacity:0;transform:translate(0,0) scale(.55)}
   8%{opacity:1}
-  30%{opacity:1;transform:translate(calc(var(--shot-x,0px) * .74),calc(var(--shot-y,0px) * .74)) scale(.95)}
+  30%{opacity:1;transform:translate(calc(var(--shot-x,0px) * .74),calc(var(--shot-y,0px) * .74 + var(--shot-lift,0px))) scale(.95)}
   42%{opacity:1;transform:translate(var(--shot-x,0px),var(--shot-y,0px)) scale(1.08)}
   54%{opacity:0;transform:translate(var(--shot-x,0px),var(--shot-y,0px)) scale(1.5)}
   100%{opacity:0;transform:translate(var(--shot-x,0px),var(--shot-y,0px)) scale(.6)}
@@ -1305,8 +1305,8 @@
 .sprite-projectile[data-kind=vial]::before{width:12px;height:22px;border-radius:4px 4px 7px 7px;background:linear-gradient(180deg,#d8f3ff33 0 30%,var(--character-color,#ee9876) 34%,#ffd9c7);border:1px solid #ffffffcc;box-shadow:0 0 12px var(--character-color,#ee9876)}
 .sprite-projectile[data-kind=vial]::after{width:2px;height:16px;top:-14px;background:#ffffffaa}
 /* The cast itself: one bright frame at the caster's hands. */
-.sprite-stage.is-ranged.is-firing::before{inset:8% 18% 30%;border-radius:50%;background:radial-gradient(circle,var(--character-color,#9ad7ff) 0,transparent 68%);animation:fx-flash .5s ease both}
-.sprite-stage.is-ranged.is-firing .sprite-fx i:nth-child(4){inset:auto;left:18%;right:18%;bottom:22%;height:3px;background:linear-gradient(90deg,transparent,var(--character-color,#9ad7ff),transparent);animation:fx-streak .48s .04s ease-out both}
+.combat-unit.is-firing .sprite-stage.is-ranged::before{inset:8% 18% 30%;border-radius:50%;background:radial-gradient(circle,var(--character-color,#9ad7ff) 0,transparent 68%);animation:fx-flash .5s ease both}
+.combat-unit.is-firing .sprite-stage.is-ranged .sprite-fx i:nth-child(4){inset:auto;left:18%;right:18%;bottom:22%;height:3px;background:linear-gradient(90deg,transparent,var(--character-color,#9ad7ff),transparent);animation:fx-streak .48s .04s ease-out both}
 /* Ranged rigs settle onto their back foot instead of lunging. These sit at the
    end of the file on purpose: a character's own pose rules and this override
    have equal specificity, so the later rule is the one that keeps the mage
@@ -1334,7 +1334,7 @@
   100%{transform:none;filter:none}}
 .reduce-motion .sprite-projectile{display:none}
 .reduce-motion .sprite-stage.is-ranged .sprite-rig{animation:none!important}
-@media(prefers-reduced-motion:reduce){.sprite-projectile{display:none}.sprite-stage.is-ranged .sprite-rig{animation:none!important}.sprite-stage.is-ranged.is-firing::before{animation:none!important;opacity:0}}
+@media(prefers-reduced-motion:reduce){.sprite-projectile{display:none}.sprite-stage.is-ranged .sprite-rig{animation:none!important}.combat-unit.is-firing .sprite-stage.is-ranged::before{animation:none!important;opacity:0}}
 
 /* ============ CAMEO GUESTS: CH'EN AND HOKUSAI ===========================
    Ch'en is a melee guest, so she gets the same advance treatment as the rest of
@@ -1382,3 +1382,31 @@
    future change sets is-dashing on them by mistake. The shot above is what
    carries a ranged attack; the body does not move. */
 .combat-unit.is-dashing .sprite-stage.is-ranged{animation:none!important}
+
+/* Signature ranged props. World travel stays on the zero-size parent above;
+   direction and prop motion cannot change its measured 42% contact point. */
+.sprite-projectile[data-signature]::before,.sprite-projectile[data-signature]::after{content:none}
+.signature-shot-direction{position:absolute;left:0;top:0;width:0;height:0;transform:scaleX(var(--shot-facing,1)) rotate(var(--shot-angle,0deg))}
+.signature-shot-body{position:absolute;width:44px;height:44px;left:-22px;top:-22px;transform-origin:center}
+.signature-shot-art{display:block;width:100%;height:100%;overflow:visible;filter:drop-shadow(0 0 2px #fff9) drop-shadow(0 0 5px var(--shot-accent))}
+.combat-unit.is-firing .signature-shot-body{animation:shot-prop-float 1.05s ease-in-out both}
+.combat-unit.is-firing [data-motion=flutter] .signature-shot-body{animation-name:shot-prop-flutter}
+.combat-unit.is-firing [data-motion=tumble] .signature-shot-body{animation-name:shot-prop-tumble}
+.combat-unit.is-firing [data-motion=glitch] .signature-shot-body{animation-name:shot-prop-glitch;animation-timing-function:steps(2,end)}
+.combat-unit.is-firing [data-motion=swim] .signature-shot-body{animation-name:shot-prop-swim}
+.combat-unit.is-firing [data-motion=spin] .signature-shot-body{animation-name:shot-prop-spin}
+.combat-unit.is-firing [data-motion=pulse] .signature-shot-body{animation-name:shot-prop-pulse}
+.combat-unit.is-firing [data-motion=flap] .signature-shot-body{animation-name:shot-prop-flap}
+/* No delay: the complete shot, including anticipation, fits inside the existing
+   1.05s volley. Props settle at 42% rather than wobbling away from contact. */
+@keyframes shot-prop-float{0%{transform:rotate(-9deg)}22%{transform:rotate(9deg)}42%,100%{transform:rotate(0)}}
+@keyframes shot-prop-flutter{0%{transform:rotate(-24deg) scaleY(.8)}16%{transform:rotate(18deg) scaleY(1)}30%{transform:rotate(-12deg) scaleY(.8)}42%,100%{transform:rotate(0) scaleY(1)}}
+@keyframes shot-prop-tumble{0%{transform:rotate(-90deg)}30%{transform:rotate(22deg)}42%,100%{transform:rotate(0)}}
+@keyframes shot-prop-glitch{0%,20%{transform:skewX(-12deg);filter:brightness(1.4)}10%,30%{transform:skewX(12deg);filter:brightness(1.9)}42%,100%{transform:none;filter:none}}
+@keyframes shot-prop-swim{0%{transform:rotate(-15deg) scaleX(.85)}15%{transform:rotate(12deg) scaleX(1.1)}30%{transform:rotate(-8deg) scaleX(.9)}42%,100%{transform:none}}
+@keyframes shot-prop-spin{0%{transform:rotate(-150deg)}42%,100%{transform:rotate(0)}}
+@keyframes shot-prop-pulse{0%{transform:scale(.8)}16%{transform:scale(1.12)}30%{transform:scale(.9)}42%,100%{transform:scale(1)}}
+@keyframes shot-prop-flap{0%,24%{transform:scaleX(.6) rotate(-8deg)}12%,34%{transform:scaleX(1.1) rotate(8deg)}42%,100%{transform:none}}
+.reduce-motion .combat-unit.is-firing .sprite-stage.is-ranged::before{animation:none!important;opacity:0}
+.reduce-motion .signature-shot-body{animation:none!important}
+@media(prefers-reduced-motion:reduce){.signature-shot-body{animation:none!important}}

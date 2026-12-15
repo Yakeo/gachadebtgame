@@ -1,3 +1,5 @@
+import { signatureProjectileOf, type ProjectileKind } from "./character-projectiles";
+export type { ProjectileKind } from "./character-projectiles";
 import { CHARACTER_PROFILES, type CombatClass } from "./character-stats";
 
 /**
@@ -12,8 +14,8 @@ import { CHARACTER_PROFILES, type CombatClass } from "./character-stats";
  * Now the range decides the choreography:
  *   melee  - crosses the arena and lands the blow on contact (unchanged).
  *   ranged - plants their feet, casts, and sends something across the gap.
- *            The projectile is a simple CSS animation with its own kind:
- *            arrow, bolt, orb, card, note or vial. It reaches the enemy on the
+ *            Each recruit has a signature prop and motion, with a generic
+ *            kind only as a fallback for future recruits. It reaches the enemy on the
  *            same contact frame the melee dash does, so hit reactions, impact
  *            flashes and damage numbers stay in sync for both.
  *
@@ -23,7 +25,6 @@ import { CHARACTER_PROFILES, type CombatClass } from "./character-stats";
  * the weapon is what the player can actually see on the battlefield.
  */
 export type AttackRange = "melee" | "ranged";
-export type ProjectileKind = "arrow" | "bolt" | "orb" | "card" | "note" | "vial";
 
 const CLASS_RANGE: Record<CombatClass, AttackRange> = {
   Vanguard: "melee",
@@ -45,18 +46,6 @@ const RANGE_OVERRIDES: Record<string, { range: AttackRange; why: string }> = {
   mreats: { range: "melee", why: "Sandwich, at close range" },
   // Support, but a tea knight's kettle is a melee weapon.
   teacup: { range: "melee", why: "Kettle and claws" },
-};
-
-/** What each ranged fighter throws. */
-const PROJECTILES: Record<string, ProjectileKind> = {
-  ynna: "bolt", vesper: "bolt", byte: "bolt",
-  angelina: "orb", purp: "orb", reroom: "orb", sorcerer: "orb", cobalt: "orb",
-  morrow: "orb", alice: "orb", takobuddy: "orb", moth: "orb", maribel: "orb",
-  bluecap: "orb", hokusai: "orb",
-  vane: "card", quill: "card", seraphine: "card", ninette: "card", kidjester: "card",
-  lumi: "note", bell: "note",
-  mira: "vial",
-  pip: "arrow",
 };
 
 const CLASS_PROJECTILE: Record<CombatClass, ProjectileKind> = {
@@ -82,7 +71,7 @@ export function isRanged(id: string): boolean {
 
 /** Only meaningful for ranged fighters; melee picks get a harmless default. */
 export function projectileKindOf(id: string): ProjectileKind {
-  return PROJECTILES[id] ?? CLASS_PROJECTILE[combatClassOf(id)];
+  return signatureProjectileOf(id)?.kind ?? CLASS_PROJECTILE[combatClassOf(id)];
 }
 
 /** Every character whose weapon overrides their class default, for the docs. */

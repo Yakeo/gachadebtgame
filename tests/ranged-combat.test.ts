@@ -97,7 +97,7 @@ test("every ranged fighter has a projectile that exists in the stylesheet", () =
 test("a shot reaches the enemy on the same frame a melee dash does", () => {
   // The hit pose, impact flash and damage number all wait for CONTACT_MS. If the
   // projectile lands elsewhere the enemy reacts before the arrow arrives.
-  const duration = css.match(/\.sprite-stage\.is-firing \.sprite-projectile\{animation:shot-volley ([\d.]+)s/);
+  const duration = css.match(/\.combat-unit\.is-firing \.sprite-projectile\{animation:shot-volley ([\d.]+)s/);
   assert.ok(duration, "the volley animation must be timeable");
   const seconds = Number(duration![1]);
   assert.ok(Math.abs(seconds * 1000 * 0.42 - CONTACT_MS) <= 20,
