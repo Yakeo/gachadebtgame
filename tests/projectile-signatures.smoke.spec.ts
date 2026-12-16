@@ -36,14 +36,20 @@ for (const width of [1440, 390]) {
       // Also exercise hostile skills and ultimates, not only basic attacks.
       const command = id === "purp" ? "skill" : id === "hokusai" ? "ultimate" : "attack";
       await page.locator(`.inspect-command.${command}`).click();
-      // Capture the target on the exact activation frame: idle slime squash
-      // changes its bounding box while Playwright waits for actionability.
-      await shot.evaluate(el => document.querySelector(".activate-command")!.addEventListener("click", () => {
-        const footing = document.querySelector<HTMLElement>(".enemy-unit.targeted .sprite-footing")!;
-        const rect = footing.querySelector(".sprite-art")!.getBoundingClientRect(), style = footing.style;
-        (el as HTMLElement).dataset.expectedX = String(rect.left + parseFloat(style.getPropertyValue("--body-center-x")) * rect.width / footing.offsetWidth);
-        (el as HTMLElement).dataset.expectedY = String(rect.top + parseFloat(style.getPropertyValue("--body-center-y")) * rect.height / footing.offsetHeight);
-      }, { once: true, capture: true }));
+      // Capture the target when the shot launches, AFTER anticipation.
+      // Idle slime squash can change the art bounds during the wind-up.
+      await shot.evaluate(el => {
+        const unit = el.closest(".combat-unit")!;
+        const observer = new MutationObserver(() => {
+          if (!unit.classList.contains("is-firing")) return;
+          const footing = document.querySelector<HTMLElement>(".enemy-unit.targeted .sprite-footing")!;
+          const rect = footing.querySelector(".sprite-art")!.getBoundingClientRect(), style = footing.style;
+          (el as HTMLElement).dataset.expectedX = String(rect.left + parseFloat(style.getPropertyValue("--body-center-x")) * rect.width / footing.offsetWidth);
+          (el as HTMLElement).dataset.expectedY = String(rect.top + parseFloat(style.getPropertyValue("--body-center-y")) * rect.height / footing.offsetHeight);
+          observer.disconnect();
+        });
+        observer.observe(unit, { attributes: true, attributeFilter: ["class"] });
+      });
       await page.getByRole("button", { name: `Activate ${command}`, exact: true }).click();
       await expect(caster).toHaveClass(/is-firing/);
       await expect(caster).not.toHaveClass(/is-dashing/);

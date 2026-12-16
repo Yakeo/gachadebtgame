@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { returningPlayerState } from "./fixtures/returning-player";
 import { applySavedGameAction, BATTLE_VERSION } from "../src/lib/battle-session";
+import { WINDUP_MS, CONTACT_MS } from "../src/lib/combat-pacing";
 import { battleJournalKey } from "../src/lib/battle-journal";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 
@@ -40,8 +41,9 @@ for (const width of [1366, 390]) {
     await page.locator(".inspect-command.attack").click();
     const before = Date.now();
     await page.getByRole("button", { name: "Activate attack", exact: true }).click();
-    await expect(page.locator(".floating-damage")).toBeVisible({ timeout: 1000 });
-    expect(Date.now() - before).toBeLessThan(1000);
+    const contactBudget = WINDUP_MS + CONTACT_MS + 350;
+    await expect(page.locator(".floating-damage")).toBeVisible({ timeout: contactBudget });
+    expect(Date.now() - before).toBeLessThan(contactBudget);
     await expect(page.locator(".command-detail")).toBeHidden();
     expect(actRequests).toBe(0);
     expect(saved.battle!.enemies[0].hp, "no turn writes reached the database").toBe(originalHp);
@@ -52,7 +54,7 @@ for (const width of [1366, 390]) {
     await expect(page.locator(".combat-overlay-toolbar")).toContainText("LOCAL TURNS");
     await expect(page.locator(".enemy-unit .combat-unit-label > small")).toHaveText(hpAfter);
     await page.getByRole("button", { name: "Auto OFF", exact: true }).click();
-    await expect(page.locator(".battle-result.victory")).toBeVisible({ timeout: 20000 });
+    await expect(page.locator(".battle-result.victory")).toBeVisible({ timeout: 40000 });
     expect(actRequests).toBe(0);
     expect(saved.battle!.status).toBe("active");
     await page.getByRole("button", { name: "Continue the story" }).click();
