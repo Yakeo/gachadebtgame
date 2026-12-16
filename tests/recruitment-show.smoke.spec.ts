@@ -49,15 +49,15 @@ for (const width of [1366, 390]) for (const tier of ["R", "SR", "SSR", "UR"] as 
     await page.clock.runFor(RECRUIT_SHOW.jam);
     await expect(page.locator('.recruitment-show[data-phase="jammed"]')).toBeVisible();
     await expect(page.locator(".dispatch-caption")).toContainText("hitting it with a pan");
-    await page.screenshot({ path: `.cache/printer-jam-${width}-${tier}.png` });
+    await page.screenshot({ animations: "disabled", path: `.cache/printer-jam-${width}-${tier}.png` });
     await page.clock.runFor(RECRUIT_SHOW.dispatch - RECRUIT_SHOW.jam + 400);
     await expect(page.locator(".recruitment-show")).toHaveAttribute("data-tier", tier);
     await expect(page.locator(".dispatch-caption")).toContainText(recruitmentGags[tier].headline);
-    await page.screenshot({ path: `.cache/printer-dispatch-${width}-${tier}.png` });
+    await page.screenshot({ animations: "disabled", path: `.cache/printer-dispatch-${width}-${tier}.png` });
     await page.clock.runFor(RECRUIT_SHOW.arrival - RECRUIT_SHOW.dispatch);
     await expect(page.locator('.recruitment-show[data-phase="arrival"]')).toBeVisible();
     await expect(page.locator(".dispatch-passenger .chibi")).toBeVisible();
-    await page.screenshot({ path: `.cache/printer-arrival-${width}-${tier}.png` });
+    await page.screenshot({ animations: "disabled", path: `.cache/printer-arrival-${width}-${tier}.png` });
     await page.clock.runFor(RECRUIT_SHOW.end - RECRUIT_SHOW.arrival);
     await expect(page.locator(".recruit-results")).toBeVisible();
     await expect(page.locator(".pull-result")).toHaveCount(ten ? 10 : 1);
@@ -71,11 +71,11 @@ for (const width of [1366, 390]) for (const tier of ["R", "SR", "SSR", "UR"] as 
       expect(save.state().roster.find(c => c.id === save.results()[0].id)?.duplicates).toBe(9);
     }
     await page.clock.runFor(1800);
-    await page.screenshot({ path: `.cache/printer-results-${width}-${tier}.png` });
+    await page.screenshot({ animations: "disabled", path: `.cache/printer-results-${width}-${tier}.png` });
     await page.getByRole("button", { name: "Back to banner" }).click();
     await expect(page.getByRole("dialog", { name: "Recruitment results" })).toHaveCount(0);
     await expect(page.locator(ten ? ".pull-button.ten" : ".pull-button.single")).toBeFocused();
-    await page.reload();
+    await page.goto(`${base}/?signedIn=1`);
     await expect(page.getByText("SERVER · READY", { exact: true })).toBeVisible();
     await page.clock.runFor(12000);
     await expect(page.locator(".home-menu")).toBeVisible();
@@ -151,7 +151,7 @@ test("short landscape keeps skip, captions, and results reachable", async ({ pag
   await page.clock.runFor(3750);
   await expect(page.getByRole("button", { name: "Skip animation" })).toBeInViewport();
   await expect(page.locator(".dispatch-caption")).toBeInViewport();
-  await page.screenshot({ path: ".cache/printer-landscape.png" });
+  await page.screenshot({ animations: "disabled", path: ".cache/printer-landscape.png" });
   await page.getByRole("button", { name: "Skip animation" }).click();
   await expect(page.locator(".pull-result")).toHaveCount(10);
   await page.getByRole("button", { name: "Back to banner" }).click();

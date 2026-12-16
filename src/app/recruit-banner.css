@@ -1,0 +1,88 @@
+/* Penelope's banner: parchment, rose magic, and cast iron. Content stays in
+   normal grid flow so the shell's separate footer can never cover pull buttons. */
+.game-main.view-recruit{overflow-y:auto;overflow-x:hidden;scroll-padding-block:20px}
+.game-main.view-recruit>.recruit-view{--banner-rose:#ffadd0;--banner-cream:#fff2e7;--banner-ink:#261c28;flex:1 0 auto;display:grid;grid-template-rows:auto 1fr auto;row-gap:24px;min-height:100%;width:100%;padding:26px 4.5% 28px;background:#261c28;color:var(--banner-cream);overflow:hidden}
+.recruit-view::before{content:'';position:absolute;right:3%;top:12%;width:490px;aspect-ratio:1;border:1px solid #ffc7dd38;border-radius:50%;box-shadow:0 0 0 30px #ffadd008,0 0 0 31px #ffc7dd18;z-index:-2;pointer-events:none}
+.recruit-view .recruit-keyart-backdrop{opacity:.18;filter:blur(18px) saturate(.75)}
+.recruit-view .recruit-keyart{filter:drop-shadow(0 12px 32px #06020a6b);animation:banner-art-arrival .9s ease-out both}
+.recruit-view .recruit-gradient{background:linear-gradient(90deg,#261c28 0%,#261c28f5 26%,#261c28bd 47%,#261c2800 70%),linear-gradient(0deg,#261c28ed 0%,transparent 37%,#261c2840 100%)}
+.recruit-view .recruit-grid{opacity:.3;background-image:linear-gradient(#ffd8e510 1px,transparent 1px),linear-gradient(90deg,#ffd8e510 1px,transparent 1px);background-size:64px 64px;mask-image:linear-gradient(90deg,#000,transparent 70%)}
+.recruit-view .recruit-topline{padding:0;gap:16px;min-width:0;align-items:center;color:#e9c4d2}
+.recruit-view .recruit-topline>span{font-size:9px;letter-spacing:1.5px;line-height:1.5;color:#f1c3d7}
+.recruit-view .recruit-topline>span>svg{color:var(--banner-rose)}
+.recruit-view .recruit-topline>div{gap:8px;flex-shrink:0}
+.recruit-view .recruit-topline button{font-size:11px;color:#f8dce8;padding:10px 12px;background:#261c28b8;border-color:#ffb9d13b;border-radius:2px;min-height:40px}
+.recruit-view .recruit-topline button:hover{background:#633b53}
+.recruit-view .recruit-copy{margin:0;width:55%;max-width:650px;align-self:center;padding-block:4px}
+.recruit-view .recruit-copy>.eyebrow{font-size:10px;color:#f3a9c8;letter-spacing:2.2px}
+.recruit-view .recruit-copy>.eyebrow>span{background:#ffadd0;width:25px}
+.recruit-view .recruit-copy>h1{font-size:clamp(64px,6vw,92px);line-height:.91;letter-spacing:-2.5px;margin:19px 0 23px;font-weight:900}
+.recruit-view .recruit-copy>h1>span{color:#ffadd0;text-shadow:3px 4px #a64e722e}
+.recruit-view .recruit-copy>h1>i{position:static;display:inline-block;vertical-align:top;font-size:35px;margin:5px 0 0 10px;color:#ffd4ae;animation:none}
+.recruit-view .recruit-featured-name{gap:12px;flex-wrap:wrap}
+.recruit-view .recruit-featured-name>.rarity-badge{font-size:17px;color:#e0d6ff;background:#5d447657;border-color:#d0b6fd70;padding:5px 8px}
+.recruit-view .recruit-featured-name>h2{font-size:31px;color:#fff2e7}
+.recruit-view .rate-up-label{font-size:9px;background:#ffadd0;color:#3a2131;padding:6px 9px;letter-spacing:1px}
+.recruit-view .recruit-quote{font-size:14px;line-height:1.65;color:#e0c6d0;margin-top:13px;max-width:450px}
+.recruit-view .recruit-attributes{gap:8px;flex-wrap:wrap;margin-top:16px}
+.recruit-view .recruit-attributes>span{font-size:8px;letter-spacing:1px;color:#f4c8db;border:1px solid #e7b4cb30;background:#361f30a6;padding:6px 8px;border-radius:2px}
+.recruit-view .recruit-attributes svg{color:#ffb9d4;width:12px;height:12px}
+.recruit-view .featured-chance{display:flex;align-items:flex-start;flex-direction:column;gap:5px;font-size:10px;color:#d5b8c7;margin-top:14px;line-height:1.5}
+.recruit-view .featured-chance>button{font-size:10px;color:#ffc4dc;min-height:26px;align-items:center;text-decoration:underline;text-underline-offset:4px}
+.recruit-view .recruit-bottom{width:55%;max-width:650px;min-width:0;margin:0}
+.recruit-view .pity-panel{background:#352532d9;border:1px solid #b9809d57;padding:12px 16px;border-radius:4px;backdrop-filter:blur(8px);margin-bottom:12px}
+.recruit-view .pity-heading{margin-bottom:8px}.recruit-view .pity-heading>span{font-size:9px;color:#f1cedc;letter-spacing:1.2px}.recruit-view .pity-heading>span>svg{color:#ffb9d4}.recruit-view .pity-heading>strong{font-size:23px;color:#ffbdd8}.recruit-view .pity-heading>strong>small{color:#c5a2b5;font-size:12px}
+.recruit-view .pity-panel>.progress-track{height:4px;background:#624053}.recruit-view .pity-panel>.progress-track>span{background:linear-gradient(90deg,#c96995,#ffd5e5)}
+.recruit-view .pity-panel>p{font-size:10px;color:#d9b8c8;line-height:1.5;margin-top:8px}.recruit-view .pity-panel>p>strong{color:#fff0e8}.recruit-view .pity-panel>p>span{float:none;display:inline-block;margin-left:8px;color:#c6a0b3;font-size:9px}
+.recruit-view .pull-actions{grid-template-columns:1fr 1.25fr;gap:10px}
+.recruit-view .pull-button{min-height:76px;padding:12px 18px;isolation:isolate}
+.recruit-view .pull-button.single{background:#f8eee8;color:#543546}
+.recruit-view .pull-button.ten{background:linear-gradient(115deg,#f8accb,#ffcde0 70%);color:#422337;box-shadow:inset 0 2px #ffe9f1}
+.recruit-view .pull-button.ten::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(115deg,transparent 0 10px,#fff2 10px 11px);z-index:-1;pointer-events:none}
+.recruit-view .pull-button>span{font-size:26px;letter-spacing:-.5px}.recruit-view .pull-button>small{font-size:11px;opacity:1}.recruit-view .pull-button>svg{right:16px;top:50%;width:23px}
+.recruit-view .recruit-bottom-note{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:7px;margin-top:12px;color:#ccacbc;font-size:8px;line-height:1.5;letter-spacing:.7px}
+.recruit-view .recruit-bottom-note>span{display:flex;align-items:center;gap:5px}.recruit-view .recruit-bottom-note>span:first-child{color:#ffe0ec;font-size:10px;font-weight:600}
+.recruit-banner-seal{position:absolute;right:4.5%;bottom:40px;display:flex;flex-direction:column;gap:6px;border:1px solid #f7c0d980;border-left:4px solid #ffadd0;padding:12px 18px;background:#291a28d9;transform:rotate(-5deg);color:#ffd7e8;pointer-events:none;z-index:1}
+.recruit-banner-seal>span{font:8px monospace;letter-spacing:1px}.recruit-banner-seal>strong{font-size:27px;line-height:1;font-weight:900;font-style:italic}.recruit-banner-seal>small{font:7px monospace;letter-spacing:.9px}.recruit-view .recruit-particles{color:#ffbfd8;opacity:.6;right:8%;top:20%}
+@keyframes banner-art-arrival{from{opacity:0;transform:translateX(25px)}to{opacity:1;transform:none}}
+@media(max-width:900px){
+  .game-main.view-recruit>.recruit-view{padding:24px 5% 26px;row-gap:24px}
+  .recruit-view .recruit-copy,.recruit-view .recruit-bottom{width:62%}
+  .recruit-view .recruit-copy>h1{font-size:60px}.recruit-view .recruit-copy>h1>i{font-size:22px}
+  .recruit-view .recruit-keyart{opacity:.85}.recruit-view .recruit-gradient{background:linear-gradient(90deg,#261c28 0%,#261c28ed 28%,#261c2899 55%,transparent 90%),linear-gradient(0deg,#261c28 0%,transparent 55%)}
+  .recruit-banner-seal{right:3%;bottom:40px;padding:10px;max-width:180px}.recruit-banner-seal>strong{font-size:22px}
+}
+@media(max-width:650px){
+  .game-main.view-recruit>.recruit-view{padding:20px 20px 28px;row-gap:20px;grid-template-rows:auto 1fr auto;min-height:max(850px,100%)}
+  .recruit-view::before{width:270px;right:-65px;top:15%}
+  .recruit-view .recruit-keyart{height:auto!important;width:92%!important;max-width:none!important;top:62px!important;bottom:auto!important;right:-19%!important;opacity:.85;mask-image:linear-gradient(#000 0 60%,transparent 100%)}
+  .recruit-view .recruit-keyart-backdrop{opacity:.12}
+  .recruit-view .recruit-gradient{background:linear-gradient(90deg,#261c28 0%,#261c28e6 25%,#261c2860 70%),linear-gradient(0deg,#261c28 0 22%,transparent 65%)}
+  .recruit-view .recruit-topline{align-items:flex-start;flex-direction:column;gap:10px}
+  .recruit-view .recruit-topline>span{font-size:8px;letter-spacing:1.3px;max-width:none}.recruit-view .recruit-topline>div{width:100%;justify-content:flex-start;gap:8px}.recruit-view .recruit-topline button{font-size:10px;padding:8px 11px;min-height:36px}.recruit-view .recruit-topline button>svg{width:13px;height:13px}
+  .recruit-view .recruit-copy{width:100%;align-self:start;padding-top:16px}
+  .recruit-view .recruit-copy>.eyebrow{font-size:8px;letter-spacing:1.4px}
+  .recruit-view .recruit-copy>h1{font-size:clamp(47px,12.3vw,73px);letter-spacing:-1.8px;margin:18px 0 22px;max-width:92%;text-shadow:0 2px 14px #261c28}.recruit-view .recruit-copy>h1>i{font-size:23px;margin-left:5px}
+  .recruit-view .recruit-featured-name{gap:9px}.recruit-view .recruit-featured-name>h2{font-size:28px}.recruit-view .recruit-featured-name>.rarity-badge{font-size:14px}.recruit-view .rate-up-label{font-size:8px}
+  .recruit-view .recruit-quote{font-size:12px;max-width:245px;line-height:1.8;margin-top:15px;text-shadow:0 1px 6px #261c28}
+  .recruit-view .recruit-attributes{margin-top:20px;max-width:270px;gap:6px}.recruit-view .recruit-attributes>span{font-size:7px;padding:6px}
+  .recruit-view .featured-chance{margin-top:13px;font-size:9px}.recruit-view .featured-chance>button{font-size:10px}
+  .recruit-view .recruit-bottom{width:100%;padding-top:5px}.recruit-view .pity-panel{padding:13px 12px}.recruit-view .pity-heading>span{font-size:8px;letter-spacing:.9px}.recruit-view .pity-panel>p{font-size:9px}.recruit-view .pity-panel>p>span{font-size:8px;margin-left:0;display:block}
+  .recruit-view .pull-button{padding:13px 12px;min-height:78px}.recruit-view .pull-button>span{font-size:22px}.recruit-view .pull-button>small{font-size:10px}.recruit-view .pull-button>svg{width:16px;right:9px}.recruit-view .recruit-bottom-note{font-size:7px;letter-spacing:.3px}.recruit-view .recruit-bottom-note>span:first-child{font-size:9px}
+  .recruit-banner-seal{display:none}
+}
+@media(prefers-reduced-motion:reduce){.recruit-view .recruit-keyart{animation:none}}
+.reduce-motion .recruit-view .recruit-keyart{animation:none}
+/* On desktop, the guarantee and pull actions share one full-width dock. This
+   keeps every purchase control visible without fighting the character art. */
+@media(min-width:901px){
+  .game-main.view-recruit>.recruit-view{padding-block:20px 22px;row-gap:14px}
+  .recruit-view .recruit-copy>h1{font-size:72px;margin:14px 0 17px}
+  .recruit-view .recruit-quote{font-size:13px;margin-top:10px;line-height:1.6}
+  .recruit-view .recruit-attributes{margin-top:12px}.recruit-view .featured-chance{margin-top:10px;gap:2px}
+  .recruit-view .recruit-bottom{width:100%;max-width:none;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:10px 18px;padding:13px 16px 11px;background:#2d202ddd;border:1px solid #e7a0c040;border-radius:4px;backdrop-filter:blur(12px)}
+  .recruit-view .pity-panel{margin:0;border:0;background:transparent;padding:3px 8px 0 0;backdrop-filter:none}
+  .recruit-view .pull-actions{align-self:center}.recruit-view .pull-button{min-height:70px}
+  .recruit-view .recruit-bottom-note{grid-column:1/-1;margin:0;font-size:8px;padding-top:1px}
+  .recruit-banner-seal{bottom:185px;right:5%;padding:10px 15px}.recruit-banner-seal>strong{font-size:23px}
+}

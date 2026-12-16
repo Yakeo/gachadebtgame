@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, ChevronRight, CookingPot, FileText, Footprints, Stamp, Wrench } from "lucide-react";
 import { characterById, type PullResult } from "@/lib/game-data";
 import { highestRecruit, recruitmentGags, recruitShowPhase, RECRUIT_SHOW } from "@/lib/recruit-show";
@@ -55,6 +56,7 @@ export function RecruitmentShow({ pulls, reducedMotion, onComplete }: { pulls: P
 
 export function RecruitmentDialog({ children, revealing, onEscape, returnFocus }: { children: ReactNode; revealing: boolean; onEscape: () => void; returnFocus: RefObject<HTMLElement | null> }) {
   const root = useRef<HTMLDivElement>(null);
+  const [portal] = useState(() => document.querySelector(".game-frame") ?? document.body);
   useEffect(() => {
     const previous = returnFocus.current ?? document.activeElement as HTMLElement | null;
     root.current?.focus();
@@ -63,7 +65,7 @@ export function RecruitmentDialog({ children, revealing, onEscape, returnFocus }
   useEffect(() => {
     if (!root.current?.contains(document.activeElement)) root.current?.focus();
   }, [revealing]);
-  return <div ref={root} tabIndex={-1} className={`reveal-overlay ${revealing ? "summoning" : "revealed"}`} role="dialog" aria-modal="true" aria-label="Recruitment results" onKeyDown={event => {
+  return createPortal(<div ref={root} tabIndex={-1} className={`reveal-overlay ${revealing ? "summoning" : "revealed"}`} role="dialog" aria-modal="true" aria-label="Recruitment results" onKeyDown={event => {
     if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); onEscape(); }
     if (event.key !== "Tab") return;
     const controls = [...(root.current?.querySelectorAll<HTMLElement>('button:not(:disabled), [href], [tabindex="0"]') ?? [])].filter(el => el.getClientRects().length && getComputedStyle(el).visibility !== "hidden");
@@ -71,7 +73,7 @@ export function RecruitmentDialog({ children, revealing, onEscape, returnFocus }
     if (!first) { event.preventDefault(); return; }
     if (event.shiftKey && (document.activeElement === first || document.activeElement === root.current)) { event.preventDefault(); last?.focus(); }
     else if (!event.shiftKey && (document.activeElement === last || document.activeElement === root.current)) { event.preventDefault(); first.focus(); }
-  }}>{children}</div>;
+  }}>{children}</div>, portal);
 }
 
 export function RecruitmentReceipt({ pulls }: { pulls: PullResult[] }) {
