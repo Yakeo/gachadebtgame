@@ -2,7 +2,10 @@
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
 import { ArrowDown, ArrowLeft, ArrowRight, BookOpen, ChevronRight, Crown, FastForward, Flag, History, Pause, Radio, Shield, Sparkles, Star, Swords, WandSparkles, Zap } from "lucide-react";
 import { characterById, characters, type Battle } from "@/lib/game-data";
-import { combatLessons, needsFirstOperation } from "@/lib/tutorial";
+import { needsFirstOperation } from "@/lib/tutorial";
+import { combatGuideStep, freshGuideProgress, guideLessonAfter, parseGuideProgress } from "@/lib/combat-guide";
+import type { BattleCommand } from "@/lib/battle-commands";
+import { TutorialSpotlight } from "./tutorial-spotlight";
 import { campaignCredits } from "@/lib/campaign-balance";
 import { attackRangeOf, isRanged, projectileKindOf, type ProjectileKind } from "@/lib/attack-range";
 import { signatureProjectileOf, type ProjectileIdentity } from "@/lib/character-projectiles";
@@ -69,7 +72,7 @@ function CombatSprite({ id, label, pose, side }: { id: string; label?: string; p
 }
 
 export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: { battle: Battle; stage: Stage; onStory: () => void; onRetreat: () => void; onMainMenu: () => void }) {
-  const { state, action, busy, reducedMotion } = useGame();
+  const { state, action, busy, reducedMotion, player } = useGame();
   const [openingRoll, setOpeningRoll] = useState(() => battle.turn === 1 && battle.status === "active" && !!battle.initiative?.some(entry => entry.roll !== undefined));
   useEffect(() => {
     if (!openingRoll) return;
@@ -77,10 +80,16 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
     return () => clearTimeout(timer);
   }, [openingRoll, reducedMotion]);
   const tutorial = needsFirstOperation(state) && battle.stageId === "1-1";
-  const [lesson, setLesson] = useState(0);
-  const [tipsHidden, setTipsHidden] = useState(false);
-  const [inspecting, setInspecting] = useState(false);
-  const hint = combatLessons[lesson];
+  const guideKey = `gd-field-guide:${player?.id ?? "guest"}:${battle.session?.id ?? battle.stageId}`;
+  const [guide, setGuide] = useState(() => {
+    try { return parseGuideProgress(sessionStorage.getItem(guideKey)); } catch { return { ...freshGuideProgress }; }
+  });
+  const [inspectedCommand, setInspectedCommand] = useState<BattleCommand | null>(null);
+  const screenRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (tutorial) { try { sessionStorage.setItem(guideKey, JSON.stringify(guide)); } catch { /* Guidance remains usable without storage. */ } }
+  }, [tutorial, guideKey, guide]);
+  const handleInspection = useCallback((expanded: boolean, command: BattleCommand) => setInspectedCommand(expanded ? command : null), []);
   const [target, setTarget] = useState(() => Math.max(0, battle.enemies.findIndex(enemy => enemy.hp > 0)));
   const [auto, setAuto] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -99,6 +108,7 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
   const [exchangePhase, setExchangePhase] = useState<ExchangePhase>("idle");
   const active = battle.allies[Math.max(0, battle.active)];
   const c = characterById(active.id);
+  const guideStep = combatGuideStep(guide, inspectedCommand, c, active, battle.enemies[target]?.name ?? "selected enemy");
   const poseFor = (id: string, hp: number): Pose => hp <= 0 ? "down" : poses[id] || "idle";
 
   const acting = useRef(false);
@@ -132,7 +142,7 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
 
   const command = useCallback(async (cmd: string) => {
     if (acting.current || openingRoll || busy || beat || paused || log || battle.status !== "active") return;
-    setInspecting(false);
+    setInspectedCommand(null);
     setBeat(true); // Lock before even local resolution; never overlap two commands.
     acting.current = true;
     setAttackFx(null);
@@ -202,9 +212,7 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
     const nextBattle = result?.state.battle;
     if (!nextBattle) { acting.current = false; setBeat(false); setExchangePhase("idle"); setPoses({}); return; }
 
-    if (cmd === "attack") setLesson(current => current === 0 ? 1 : current);
-    if (cmd === "skill") setLesson(current => current < 2 ? 2 : current);
-    if (cmd === "guard") setLesson(current => current < 3 ? 3 : current);
+    setGuide(current => ({ ...current, targetChosen: true, lesson: guideLessonAfter(current.lesson, cmd) }));
 
     // Beat one: the blow. Only the enemy that was actually struck reacts, and
     // any ally whose HP dropped was hit by the retaliation. Marking everyone
@@ -274,27 +282,24 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
 
   const scene = sceneForStage(stage);
   const firstClear = !state.cleared.includes(stage.id);
-  return <section className={`battle-screen ${impact ? "has-impact" : ""}`} data-exchange-phase={exchangePhase} data-tutorial-command={tutorial && !tipsHidden && !beat ? hint.command : undefined} style={{ "--impact-color": impactColor } as CSSProperties}>
+  return <section ref={screenRef} className={`battle-screen ${impact ? "has-impact" : ""}`} data-exchange-phase={exchangePhase} style={{ "--impact-color": impactColor } as CSSProperties}>
     <div className="combat-overlay-toolbar"><div><small>OPERATION {stage.id} · ROUND {battle.turn}{battle.session ? " · LOCAL TURNS" : ""}</small><strong>{stage.title}</strong></div><div><button onClick={() => setAuto(!auto)} disabled={paused || busy || beat || battle.status !== "active"}>{auto ? "Auto ON" : "Auto OFF"}</button><button onClick={() => { setAuto(false); setPaused(true); }} aria-label="Pause battle"><Pause size={20} />Pause</button></div></div>
     {openingRoll && <div className="initiative-roll-intro" data-reduced-motion={reducedMotion} role="status" aria-label="Rolling D20 initiative"><svg className="initiative-die" viewBox="0 0 100 112" aria-hidden="true"><path d="M50 3 94 28v56l-44 25L6 84V28Z" fill="#338fdb" stroke="#b0f4ff" strokeWidth="3"/><path d="m50 3-30 75h60L50 3M6 28l14 50-14 6m88-56L80 78l14 6M20 78l30 31 30-31" fill="none" stroke="#b0f4ff" strokeWidth="2"/><text x="50" y="64" textAnchor="middle" fill="white" fontSize="22" fontWeight="bold">D20</text></svg><strong>ROLL FOR INITIATIVE!</strong><span>Speed + D20 · highest total goes first</span></div>}
     <div className="combat-initiative-overlay"><InitiativeStrip battle={battle} /></div>
     <div className={`battle-arena chapter-${stage.chapter}`} data-scene={scene.id} data-surface={scene.surface} data-weather={scene.weather} data-extended-floor={scene.extendedFloor || undefined} style={{ "--scene-ambient": scene.ambient, "--scene-floor": scene.floor } as CSSProperties}><Battlefield key={scene.id} src={scene.src} alt={`The battlefield at ${stage.location.toLowerCase()}`} /><div className="arena-shade" />{scene.extendedFloor && <div className="arena-floor" aria-hidden="true" />}<div className="arena-atmosphere" aria-hidden="true" /><div className="arena-topline"><span><Radio size={12} /> TACTICAL LINK ESTABLISHED</span><span>{battle.enemies.filter(enemy => enemy.hp > 0).length} HOSTILES REMAINING</span></div><div className="battle-versus" aria-hidden="true">VS<span>COUNCIL / CORPORATE</span></div>
       <div className="combat-teams" ref={arenaRef}>
-        <div className="combat-units enemy-team">{battle.enemies.map((enemy, index) => <button key={enemy.id} data-unit={enemy.id} data-hit={impact && battle.lastHit?.target === enemy.id ? "on" : undefined} className={`combat-unit enemy-unit ${target === index ? "targeted" : ""} ${enemy.hp <= 0 ? "defeated" : ""}`} disabled={enemy.hp <= 0 || busy || beat || battle.status !== "active"} onClick={() => setTarget(index)} aria-pressed={target === index} aria-label={`Target ${enemy.name}, ${enemy.hp.toLocaleString()} HP`}><div className={`combat-unit-art ${enemy.boss ? "is-boss" : ""}`}><div className="combat-unit-label">{enemy.boss && <Crown size={12} />}<span>{enemy.name}{enemy.level ? <b className="enemy-level">LV {enemy.level}</b> : null}</span><ProgressBar value={enemy.hp} max={enemy.maxHp} className="enemy-health" /><small>{enemy.hp.toLocaleString()} / {enemy.maxHp.toLocaleString()}</small>{target === index && enemy.hp > 0 && <span className="target-label">TARGET</span>}</div><div className="unit-ground" /><CombatSprite id={enemy.sprite ?? stage.enemies[index].sprite} label={enemy.name} pose={poseFor(enemy.id, enemy.hp)} side="enemy" />{impact && attackFx?.targets.includes(enemy.id) && <AttackImpact id={attackFx.actor} command={attackFx.command} showCaption={attackFx.targets[0] === enemy.id} />}{target === index && enemy.hp > 0 && <span className="target-pointer" aria-hidden="true"><ArrowDown size={32} strokeWidth={3} /></span>}{impact && battle.lastHit?.target === enemy.id && <span className={`floating-damage ${battle.lastHit.critical ? "critical" : ""}`}>{battle.lastHit.critical && <small>CRITICAL!</small>}{battle.lastHit.amount.toLocaleString()}</span>}</div></button>)}</div>
+        <div className="combat-units enemy-team">{battle.enemies.map((enemy, index) => <button key={enemy.id} data-unit={enemy.id} data-hit={impact && battle.lastHit?.target === enemy.id ? "on" : undefined} className={`combat-unit enemy-unit ${target === index ? "targeted" : ""} ${enemy.hp <= 0 ? "defeated" : ""}`} disabled={enemy.hp <= 0 || busy || beat || battle.status !== "active"} onClick={() => { setTarget(index); setGuide(current => ({ ...current, targetChosen: true })); }} aria-pressed={target === index} aria-label={`Target ${enemy.name}, ${enemy.hp.toLocaleString()} HP`}><div className={`combat-unit-art ${enemy.boss ? "is-boss" : ""}`}><div className="combat-unit-label">{enemy.boss && <Crown size={12} />}<span>{enemy.name}{enemy.level ? <b className="enemy-level">LV {enemy.level}</b> : null}</span><ProgressBar value={enemy.hp} max={enemy.maxHp} className="enemy-health" /><small>{enemy.hp.toLocaleString()} / {enemy.maxHp.toLocaleString()}</small>{target === index && enemy.hp > 0 && <span className="target-label">TARGET</span>}</div><div className="unit-ground" /><CombatSprite id={enemy.sprite ?? stage.enemies[index].sprite} label={enemy.name} pose={poseFor(enemy.id, enemy.hp)} side="enemy" />{impact && attackFx?.targets.includes(enemy.id) && <AttackImpact id={attackFx.actor} command={attackFx.command} showCaption={attackFx.targets[0] === enemy.id} />}{target === index && enemy.hp > 0 && <span className="target-pointer" aria-hidden="true"><ArrowDown size={32} strokeWidth={3} /></span>}{impact && battle.lastHit?.target === enemy.id && <span className={`floating-damage ${battle.lastHit.critical ? "critical" : ""}`}>{battle.lastHit.critical && <small>CRITICAL!</small>}{battle.lastHit.amount.toLocaleString()}</span>}</div></button>)}</div>
         <div className="combat-units ally-team">{battle.allies.map((ally, index) => <div key={ally.id} data-unit={ally.id} className={`combat-unit ally-unit ${battle.active === index ? "current" : ""} ${ally.hp <= 0 ? "defeated" : ""}`}><div className="ally-ready-label">{ally.hp <= 0 ? "DOWN" : poseFor(ally.id, ally.hp) !== "idle" ? "ACTING" : battle.active === index ? "YOUR TURN" : "READY"}</div><div className="combat-unit-art">{battle.active === index && ally.hp > 0 && battle.status === "active" && <span className="turn-pointer" aria-hidden="true"><ArrowDown size={32} strokeWidth={3} /></span>}<div className="unit-ground" /><CombatSprite id={ally.id} pose={poseFor(ally.id, ally.hp)} side="ally" /><div className="model-vitals" aria-label={`${ally.name} vitals`} title={`${ally.name}: ${ally.hp.toLocaleString()} / ${ally.maxHp.toLocaleString()} HP · ${ally.energy}/100 energy`}><strong className="ally-name">{ally.name}</strong><span>HP {ally.hp.toLocaleString()} / {ally.maxHp.toLocaleString()}</span><ProgressBar value={ally.hp} max={ally.maxHp} /><div><Zap size={11} /><ProgressBar value={ally.energy} max={100} /><span>{ally.energy}/100</span></div></div></div>{ally.guard && <span className="guard-indicator"><Shield size={13} />GUARD</span>}</div>)}</div>
       </div>
       <div className="arena-bottom-line"><span>{stage.location}</span><span>SELECT AN ENEMY. MAKE YOUR MOVE.</span></div>
     </div>
-    {tutorial && !tipsHidden && !busy && !beat && !openingRoll && !paused && !log && !inspecting && battle.status === "active" && <aside className="tutorial-coach" aria-label="Battle tutorial" aria-live="polite">
-      <div><small>NINETTE’S FIELD NOTES · {lesson + 1} / {combatLessons.length}</small><strong>{hint.title}</strong><p>{hint.text}</p></div>
-      <nav aria-label="Tutorial tips"><button disabled={lesson === 0} onClick={() => setLesson(n => n - 1)}>Previous tip</button><button onClick={() => lesson < combatLessons.length - 1 ? setLesson(n => n + 1) : setTipsHidden(true)}>{lesson < combatLessons.length - 1 ? "Next tip" : "Got it"}</button><button onClick={() => setTipsHidden(true)}>Hide tips</button></nav>
-    </aside>}
     <div className="battle-dashboard">
-      <BattleCommandPanel compact initialCommand={tutorial ? "attack" : undefined} key={`${battle.stageId}-${battle.turn}-${active.id}`} character={c} actor={active} targetName={battle.enemies[target]?.name ?? "Choose a target"} locked={busy || beat || openingRoll || battle.status !== "active" || paused || log} onInspect={() => { setAuto(false); setInspecting(true); }} onInspectionChange={setInspecting} onActivate={cmd => { setAuto(false); void command(cmd); }} />
+      <BattleCommandPanel compact initialCommand={tutorial ? "attack" : undefined} key={`${battle.stageId}-${battle.turn}-${active.id}`} character={c} actor={active} targetName={battle.enemies[target]?.name ?? "Choose a target"} locked={busy || beat || openingRoll || battle.status !== "active" || paused || log} onInspect={() => setAuto(false)} onInspectionChange={handleInspection} onActivate={cmd => { setAuto(false); void command(cmd); }} />
       <div className="battle-log-line"><span>{busy ? <Spinner /> : <ChevronRight size={15} />}</span><p aria-live="polite">{battle.log[0]}</p><button onClick={() => setLog(true)}>Full combat log <History size={13} /></button></div>
     </div>
     {battle.status !== "active" && !beat && <div className="battle-result-overlay"><div className={`battle-result ${battle.status}`}><span className="eyebrow">{battle.status === "victory" ? "COUNCIL OPERATIONS / SUCCESS" : "COUNCIL OPERATIONS / REGROUP"}</span><div className="victory-stars">{battle.status === "victory" ? [0, 1, 2].map(i => <Star key={i} size={35} fill="currentColor" style={{ animationDelay: `${i * 180}ms` }} />) : <Shield size={55} />}</div><h2>{battle.status === "victory" ? <>Operation<br /><span>complete.</span></> : <>Not the<br /><span>last chapter.</span></>}</h2><p>{battle.status === "victory" ? "A little teamwork. A very big difference." : "A tactical retreat isn't the end. Upgrade your squad, then try again."}</p>{battle.status === "victory" && <div className="victory-rewards">{firstClear && <span><Gem size={22} /><strong>200</strong><small>GEMS</small></span>}<span><Credit size={23} /><strong>{campaignCredits(stages.findIndex(s => s.id === battle.stageId) + 1, firstClear).toLocaleString()}</strong><small>CREDITS</small></span><span><Flag size={22} /><strong>{battle.turn}</strong><small>TURNS</small></span></div>}<button className="primary-button full-width" onClick={battle.status === "victory" ? onStory : onRetreat}>{battle.status === "victory" ? <><BookOpen size={18} />Continue the story <ArrowRight size={18} /></> : <><ArrowLeft size={17} />Return to the campaign</>}</button><small className="battle-result-note">{battle.status === "victory" ? (battle.session ? "Turns are stored on this device. Complete the after-battle story to validate and save your rewards." : "Complete the after-battle story to collect your rewards.") : "Your characters recover fully between operations."}</small></div></div>}
-    {paused && !exitMenu && <Modal title="Battle paused" eyebrow="TACTICAL PAUSE" onClose={() => setPaused(false)}><p className="modal-description">Take your time. Auto-battle is stopped; no new turns will run while this menu is open.</p><div className="combat-pause-actions">{tutorial && <button className="secondary-button" onClick={() => { setTipsHidden(false); setInspecting(false); setPaused(false); }}>Show tutorial tips</button>}<button className="primary-button" onClick={() => setPaused(false)}>Resume battle</button><button className="secondary-button" onClick={() => { setPaused(false); setLog(true); }}>Combat log</button><button className="secondary-button" onClick={() => setExitMenu(true)}>Main menu</button></div></Modal>}
+    {tutorial && !guide.hidden && !auto && !busy && !beat && !openingRoll && !Object.values(poses).includes("enter") && !paused && !log && !exitMenu && battle.status === "active" && <TutorialSpotlight root={screenRef} step={guideStep} onHide={() => setGuide(current => ({ ...current, hidden: true }))} onAcknowledge={() => setGuide(current => ({ ...current, lesson: 4, hidden: true }))} />}
+    {paused && !exitMenu && <Modal title="Battle paused" eyebrow="TACTICAL PAUSE" onClose={() => setPaused(false)}><p className="modal-description">Take your time. Auto-battle is stopped; no new turns will run while this menu is open.</p><div className="combat-pause-actions">{tutorial && <button className="secondary-button" onClick={() => { setGuide(current => ({ ...current, hidden: false })); setInspectedCommand(null); setPaused(false); }}>Show field guidance</button>}<button className="primary-button" onClick={() => setPaused(false)}>Resume battle</button><button className="secondary-button" onClick={() => { setPaused(false); setLog(true); }}>Combat log</button><button className="secondary-button" onClick={() => setExitMenu(true)}>Main menu</button></div></Modal>}
     {exitMenu && <Modal title="Leave this operation?" eyebrow="CONFIRM EXIT TO MAIN MENU" onClose={() => setExitMenu(false)}><p className="modal-description">This will retreat from the battle and return to the main menu. Spent energy will not be refunded, and uncollected battle rewards will be lost.</p><div className="dialog-actions"><button className="secondary-button" onClick={() => setExitMenu(false)}>Cancel</button><button className="primary-button" disabled={busy || beat} onClick={onMainMenu}>Leave battle</button></div></Modal>}
     {log && <Modal title="Every move matters." eyebrow="COMBAT LOG / LAST 25 ACTIONS" onClose={() => setLog(false)}><div className="combat-log">{battle.log.map((entry, index) => <p key={index}><span>{String(battle.log.length - index).padStart(2, "0")}</span>{entry}</p>)}</div></Modal>}
   </section>;

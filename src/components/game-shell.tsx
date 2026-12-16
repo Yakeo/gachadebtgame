@@ -36,7 +36,7 @@ function GameShell({ onSignedOut }: { onSignedOut: () => void }) {
   const [view, setView] = useState<View>(() => needsFirstOperation(state) ? "campaign" : "home");
   const [history, setHistory] = useState<View[]>([]);
   const [dialog, setDialog] = useState<Dialog>(null);
-  const [immersive, setImmersive] = useState(false);
+  const [immersive, setImmersive] = useState(() => needsFirstOperation(state));
   const dailyReady = state.lastDaily !== new Date().toISOString().slice(0, 10);
   const level = 1 + Math.floor(state.cleared.length * 1.5);
   // A battle or story scene owns the screen: no tabbing out mid-fight, and a
@@ -61,7 +61,7 @@ function GameShell({ onSignedOut }: { onSignedOut: () => void }) {
     setHistory([]);
     setView("home");
   }
-  return <div className={`game-shell ${view === "home" ? "is-home" : ""} ${state.battle && view === "campaign" ? "is-combat" : ""}`}>
+  return <div className={`game-shell ${view === "home" ? "is-home" : ""} ${state.battle && view === "campaign" ? "is-combat" : ""} ${immersive && !state.battle ? "is-story" : ""}`}>
     <header className="topbar">
       {view !== "home" && !navLocked && <button className="back-button" onClick={goBack} aria-label="Back to the previous screen"><ArrowLeft size={16} /><span>BACK</span></button>}
       <button className="brand-button" onClick={goHome} aria-label="Gacha Debt home"><Logo /></button>
