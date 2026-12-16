@@ -46,10 +46,13 @@ for (const [width, height] of [[1366, 768], [390, 844]]) {
     await page.screenshot({ path: `.cache/tutorial-story-${width}.png` });
     expect(save.starts()).toBe(0);
     await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(page.locator(".deployment-screen")).toBeVisible();
+    expect(save.starts()).toBe(0);
+    await page.getByRole("button", { name: /Deploy squad/ }).click();
     await expect(page.locator(".toast")).toContainText("auditors are reconnecting");
     expect(save.state().energy).toBe(120);
-    await expect(page.locator(".story-topbar")).toBeVisible();
-    await page.getByRole("button", { name: "Skip", exact: true }).click();
+    await expect(page.locator(".deployment-screen")).toBeVisible();
+    await page.getByRole("button", { name: /Deploy squad/ }).click();
     const guidance = page.getByRole("complementary", { name: "Ninette’s field guidance" });
     await expect(page.locator('[data-guide-step="target"]')).toBeVisible();
     await page.getByRole("button", { name: "Dismiss notification" }).click();
@@ -151,8 +154,10 @@ test("tutorial remains usable on a short landscape phone", async ({ page }) => {
   await page.goto(`${base}/?signedIn=1`);
   await expect(page.locator(".story-nameplate")).toBeVisible();
   await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await expect(page.locator(".deployment-screen")).toBeVisible();
+  await page.getByRole("button", { name: /Deploy squad/ }).click();
   await expect(page.locator(".toast")).toContainText("auditors are reconnecting");
-  await page.getByRole("button", { name: "Skip", exact: true }).click();
+  await page.getByRole("button", { name: /Deploy squad/ }).click();
   await expect(page.locator('[data-guide-step="target"]')).toBeVisible();
   await page.getByRole("button", { name: "Dismiss notification" }).click();
   await page.locator(".enemy-unit").first().click();

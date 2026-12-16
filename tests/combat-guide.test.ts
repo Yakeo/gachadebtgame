@@ -67,7 +67,8 @@ test("new saves enter story without a tutorial landing screen or a premature ene
   const views = readFileSync("src/components/game-views.tsx", "utf8");
   assert.match(views, /state.battle \? "battle" : needsFirstOperation\(state\) \? "pre" : "map"/);
   assert.doesNotMatch(views, /FirstOperationBrief|phase === "orientation"/);
-  assert.match(views, /onComplete=\{phase === "pre" \? start : finish\}/);
+  assert.match(views, /if \(squadConfirmed\) void start\(\)/);
+  assert.match(views, /setBriefingRead\(true\); setPhase\("squad"\)/);
   assert.match(views, /onSkipGuidance=\{phase === "pre" && needsFirstOperation\(state\)/);
   const stage = readFileSync("src/components/combat-stage.tsx", "utf8");
   assert.match(stage, /!auto && !busy && !beat && !openingRoll/);
