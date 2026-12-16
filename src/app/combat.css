@@ -1410,3 +1410,38 @@
 .reduce-motion .combat-unit.is-firing .sprite-stage.is-ranged::before{animation:none!important;opacity:0}
 .reduce-motion .signature-shot-body{animation:none!important}
 @media(prefers-reduced-motion:reduce){.signature-shot-body{animation:none!important}}
+
+/* Character punchlines land WITH damage, not on cast or enemy retaliation.
+   Bounded to the victim's model; no fullscreen text, shake, or input layer. */
+.character-impact{position:absolute;left:var(--hit-origin-x,50%);top:var(--hit-origin-y,68%);width:0;height:0;z-index:12;pointer-events:none;--impact-size:1;animation:impact-envelope .76s ease-out both}
+.character-impact[data-impact-tier=skill]{--impact-size:1.12}
+.character-impact[data-impact-tier=ultimate]{--impact-size:1.25}
+.impact-emblem{position:absolute;left:-23px;top:-23px;width:46px;height:46px;filter:drop-shadow(0 0 3px #fff9);animation:impact-prop-pop .72s ease-out both}
+.impact-emblem svg{display:block;width:100%;height:100%;overflow:visible}
+.impact-caption{position:absolute;left:0;top:-54px;transform:translateX(-50%) rotate(-8deg);display:block;width:max-content;max-width:155px;padding:5px 8px;border:2px solid var(--shot-accent);border-radius:3px;background:#17283ef0;color:#fff9e7;font-size:12px;font-weight:900;line-height:1.15;letter-spacing:.5px;text-align:center;box-shadow:2px 3px 0 #0b152bcc;text-shadow:1px 1px #121d2b;animation:impact-stamp .72s ease-out both}
+.impact-particle{position:absolute;left:-9px;top:-9px;width:18px;height:18px;animation:impact-debris .72s cubic-bezier(.15,.55,.32,1) both}
+.impact-particle svg{display:block;width:100%;height:100%;overflow:visible}
+.impact-rings{position:absolute;inset:0}
+.impact-rings i{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:3px solid var(--shot-accent);border-radius:50%;opacity:0;animation:impact-ripple .7s ease-out both}
+.impact-rings i:nth-child(2){animation-delay:.06s;border-style:dashed}
+[data-impact-motion=stamp] .impact-caption{border-width:3px;border-style:double;color:var(--shot-accent)}
+[data-impact-motion=glitch] .impact-emblem{animation-name:impact-glitch}
+[data-impact-motion=glitch] .impact-caption{font-family:monospace;border-radius:0;box-shadow:-3px 2px #b997f580,3px -2px #89e6f680}
+[data-impact-motion=splash] .impact-rings i{border-radius:40% 60% 35% 65%;border-width:4px 1px 3px 2px}
+[data-impact-motion=slash] .impact-rings{transform:rotate(-35deg) scaleY(.35)}
+[data-impact-motion=slash] .impact-caption{transform:translateX(-50%) rotate(5deg)}
+[data-impact-motion=bloom] .impact-rings i{border-radius:25% 65%;transform:rotate(45deg)}
+/* Keep a finishing blow's gag readable without brightening the fallen sprite. */
+.enemy-unit.defeated:has(.character-impact){opacity:1;filter:none}
+.enemy-unit.defeated:has(.character-impact) .sprite-stage{opacity:.2;filter:grayscale(1)}
+@keyframes impact-envelope{0%,78%{opacity:1}100%{opacity:0}}
+@keyframes impact-prop-pop{0%{opacity:0;transform:scale(.3) rotate(-22deg)}22%{opacity:1;transform:scale(calc(var(--impact-size) * 1.15)) rotate(10deg)}65%{opacity:.9;transform:scale(var(--impact-size)) rotate(0)}100%{opacity:0;transform:scale(.8)}}
+@keyframes impact-stamp{0%{opacity:0;scale:1.6}18%,75%{opacity:1;scale:1}100%{opacity:0;scale:1}}
+@keyframes impact-debris{0%{opacity:0;transform:translate(0,0) scale(.3)}12%{opacity:1}70%{opacity:1}100%{opacity:0;transform:translate(calc(var(--fx-x) * var(--impact-size)),calc(var(--fx-y) * var(--impact-size))) rotate(var(--fx-turn)) scale(.65)}}
+@keyframes impact-ripple{0%{opacity:.7;scale:.3}100%{opacity:0;scale:calc(2 * var(--impact-size))}}
+@keyframes impact-glitch{0%{opacity:0;transform:skewX(-12deg) scale(.5)}18%,45%{opacity:1;transform:translateX(-5px) skewX(12deg)}30%,60%{opacity:1;transform:translateX(5px) skewX(-8deg)}100%{opacity:0;transform:none}}
+@media(max-width:600px){.impact-caption{font-size:10px;max-width:118px;padding:4px 5px;top:-44px}.impact-emblem{width:36px;height:36px;left:-18px;top:-18px}.character-impact{--impact-size:.8}.character-impact[data-impact-tier=skill]{--impact-size:.9}.character-impact[data-impact-tier=ultimate]{--impact-size:1}}
+/* A static, compact punchline replaces all moving/expanding debris. */
+.reduce-motion .character-impact,.reduce-motion .impact-caption{animation:none!important}
+.reduce-motion .impact-particle,.reduce-motion .impact-rings,.reduce-motion .impact-emblem{display:none}
+@media(prefers-reduced-motion:reduce){.character-impact,.impact-caption{animation:none!important}.impact-particle,.impact-rings,.impact-emblem{display:none}}

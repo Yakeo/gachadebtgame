@@ -6,6 +6,8 @@ import { combatLessons, needsFirstOperation } from "@/lib/tutorial";
 import { campaignCredits } from "@/lib/campaign-balance";
 import { attackRangeOf, isRanged, projectileKindOf, type ProjectileKind } from "@/lib/attack-range";
 import { signatureProjectileOf, type ProjectileIdentity } from "@/lib/character-projectiles";
+import { attackImpactCue, type AttackImpactCue } from "@/lib/attack-effects";
+import { AttackImpact } from "./attack-impact";
 import { ProjectileArt } from "./projectile-art";
 import { stages, type Stage } from "@/lib/campaign";
 import { sceneForStage } from "@/lib/battle-scenes";
@@ -83,6 +85,14 @@ const SLIME_IDS = new Set(["slime-blue", "slime-red", "slime-gold", "slime-cactu
 const SUPPORT_NOTE = /restore|revive|sanctif/i;
 const hitsFoes = (note: string) => !SUPPORT_NOTE.test(note);
 
+const bodyPoint = (stage: Element) => {
+  const footing = stage.querySelector<HTMLElement>(".sprite-footing");
+  const rect = (footing?.querySelector(".sprite-art") ?? footing ?? stage).getBoundingClientRect();
+  return {
+    x: rect.left + (parseFloat(footing?.style.getPropertyValue("--body-center-x") ?? "") * rect.width / (footing?.offsetWidth || rect.width) || rect.width / 2),
+    y: rect.top + (parseFloat(footing?.style.getPropertyValue("--body-center-y") ?? "") * rect.height / (footing?.offsetHeight || rect.height) || rect.height * .46),
+  };
+};
 function CombatSprite({ id, label, pose, side }: { id: string; label?: string; pose: Pose; side: "ally" | "enemy" }) {
   // The character's own colour drives their attack effects, so Penelope's
   // impact reads pink and Escanooor's reads ember orange. Enemies keep the
@@ -124,6 +134,7 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
   const [paused, setPaused] = useState(false);
   const [exitMenu, setExitMenu] = useState(false);
   const [impact, setImpact] = useState(false);
+  const [attackFx, setAttackFx] = useState<AttackImpactCue | null>(null);
   const [log, setLog] = useState(false);
   const [poses, setPoses] = useState<Record<string, Pose>>({});
   // The colour of whoever just swung. The engine reports what a blow landed
@@ -171,6 +182,8 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
     setInspecting(false);
     setBeat(true); // Lock before even local resolution; never overlap two commands.
     acting.current = true;
+    setAttackFx(null);
+    setImpact(false);
     const pose = (cmd === "attack" || cmd === "skill" || cmd === "guard" || cmd === "ultimate" ? cmd : "attack") as Pose;
     // Every blow aimed at the enemy carries the fighter there first: measure
     // the distance to the chosen foe and let the advance animation cross it.
@@ -181,6 +194,15 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
     // number are revealed at the same moment either way.
     const ranged = strike && isRanged(active.id);
     if (strike) {
+      // Position each potential AoE victim's effect on the visible model.
+      arenaRef.current?.querySelectorAll<HTMLElement>(".enemy-unit").forEach(enemy => {
+        const stage = enemy.querySelector(".sprite-stage");
+        const host = enemy.querySelector(".combat-unit-art");
+        if (!stage || !host) return;
+        const point = bodyPoint(stage), rect = host.getBoundingClientRect();
+        enemy.style.setProperty("--hit-origin-x", `${point.x - rect.left}px`);
+        enemy.style.setProperty("--hit-origin-y", `${point.y - rect.top}px`);
+      });
       const unit = arenaRef.current?.querySelector<HTMLElement>(`[data-unit="${active.id}"]`);
       const art = unit?.querySelector(".sprite-stage");
       const prey = arenaRef.current?.querySelector<HTMLElement>(`[data-unit="${battle.enemies[target].id}"]`)?.querySelector(".sprite-stage");
@@ -195,14 +217,6 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
         if (ranged) {
           // Aim at the visible art, not transparent image padding or the
           // letterbox above a short creature. Footing already measures alpha.
-          const bodyPoint = (stage: Element) => {
-            const footing = stage.querySelector<HTMLElement>(".sprite-footing");
-            const rect = (footing?.querySelector(".sprite-art") ?? footing ?? stage).getBoundingClientRect();
-            return {
-              x: rect.left + (parseFloat(footing?.style.getPropertyValue("--body-center-x") ?? "") * rect.width / (footing?.offsetWidth || rect.width) || rect.width / 2),
-              y: rect.top + (parseFloat(footing?.style.getPropertyValue("--body-center-y") ?? "") * rect.height / (footing?.offsetHeight || rect.height) || rect.height * .46),
-            };
-          };
           const source = bodyPoint(art), destination = bodyPoint(prey);
           const shotX = Math.round(destination.x - source.x);
           const shotY = Math.round(destination.y - source.y);
@@ -255,6 +269,7 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
       if (elapsed < CONTACT_MS) await new Promise(resolve => setTimeout(resolve, CONTACT_MS - elapsed));
     }
     setPoses(next);
+    setAttackFx(strike ? attackImpactCue(active.id, cmd, battle.enemies, nextBattle.enemies) : null);
     setImpact(true);
 
     // Enemy slots can occur between any two allies, not only at a round boundary.
@@ -301,7 +316,7 @@ export function BattleScreen({ battle, stage, onStory, onRetreat, onMainMenu }: 
     <div className="combat-initiative-overlay"><InitiativeStrip battle={battle} /></div>
     <div className={`battle-arena chapter-${stage.chapter}`} data-scene={scene.id} data-surface={scene.surface} data-weather={scene.weather} data-extended-floor={scene.extendedFloor || undefined} style={{ "--scene-ambient": scene.ambient, "--scene-floor": scene.floor } as CSSProperties}><Battlefield key={scene.id} src={scene.src} alt={`The battlefield at ${stage.location.toLowerCase()}`} /><div className="arena-shade" />{scene.extendedFloor && <div className="arena-floor" aria-hidden="true" />}<div className="arena-atmosphere" aria-hidden="true" /><div className="arena-topline"><span><Radio size={12} /> TACTICAL LINK ESTABLISHED</span><span>{battle.enemies.filter(enemy => enemy.hp > 0).length} HOSTILES REMAINING</span></div><div className="battle-versus" aria-hidden="true">VS<span>COUNCIL / CORPORATE</span></div>
       <div className="combat-teams" ref={arenaRef}>
-        <div className="combat-units enemy-team">{battle.enemies.map((enemy, index) => <button key={enemy.id} data-unit={enemy.id} data-hit={impact && battle.lastHit?.target === enemy.id ? "on" : undefined} className={`combat-unit enemy-unit ${target === index ? "targeted" : ""} ${enemy.hp <= 0 ? "defeated" : ""}`} disabled={enemy.hp <= 0 || busy || beat || battle.status !== "active"} onClick={() => setTarget(index)} aria-pressed={target === index} aria-label={`Target ${enemy.name}, ${enemy.hp.toLocaleString()} HP`}><div className={`combat-unit-art ${enemy.boss ? "is-boss" : ""}`}><div className="combat-unit-label">{enemy.boss && <Crown size={12} />}<span>{enemy.name}{enemy.level ? <b className="enemy-level">LV {enemy.level}</b> : null}</span><ProgressBar value={enemy.hp} max={enemy.maxHp} className="enemy-health" /><small>{enemy.hp.toLocaleString()} / {enemy.maxHp.toLocaleString()}</small>{target === index && enemy.hp > 0 && <span className="target-label">TARGET</span>}</div><div className="unit-ground" /><CombatSprite id={enemy.sprite ?? stage.enemies[index].sprite} label={enemy.name} pose={poseFor(enemy.id, enemy.hp)} side="enemy" />{target === index && enemy.hp > 0 && <span className="target-pointer" aria-hidden="true"><ArrowDown size={32} strokeWidth={3} /></span>}{impact && battle.lastHit?.target === enemy.id && <span className={`floating-damage ${battle.lastHit.critical ? "critical" : ""}`}>{battle.lastHit.critical && <small>CRITICAL!</small>}{battle.lastHit.amount.toLocaleString()}</span>}</div></button>)}</div>
+        <div className="combat-units enemy-team">{battle.enemies.map((enemy, index) => <button key={enemy.id} data-unit={enemy.id} data-hit={impact && battle.lastHit?.target === enemy.id ? "on" : undefined} className={`combat-unit enemy-unit ${target === index ? "targeted" : ""} ${enemy.hp <= 0 ? "defeated" : ""}`} disabled={enemy.hp <= 0 || busy || beat || battle.status !== "active"} onClick={() => setTarget(index)} aria-pressed={target === index} aria-label={`Target ${enemy.name}, ${enemy.hp.toLocaleString()} HP`}><div className={`combat-unit-art ${enemy.boss ? "is-boss" : ""}`}><div className="combat-unit-label">{enemy.boss && <Crown size={12} />}<span>{enemy.name}{enemy.level ? <b className="enemy-level">LV {enemy.level}</b> : null}</span><ProgressBar value={enemy.hp} max={enemy.maxHp} className="enemy-health" /><small>{enemy.hp.toLocaleString()} / {enemy.maxHp.toLocaleString()}</small>{target === index && enemy.hp > 0 && <span className="target-label">TARGET</span>}</div><div className="unit-ground" /><CombatSprite id={enemy.sprite ?? stage.enemies[index].sprite} label={enemy.name} pose={poseFor(enemy.id, enemy.hp)} side="enemy" />{impact && attackFx?.targets.includes(enemy.id) && <AttackImpact id={attackFx.actor} command={attackFx.command} showCaption={attackFx.targets[0] === enemy.id} />}{target === index && enemy.hp > 0 && <span className="target-pointer" aria-hidden="true"><ArrowDown size={32} strokeWidth={3} /></span>}{impact && battle.lastHit?.target === enemy.id && <span className={`floating-damage ${battle.lastHit.critical ? "critical" : ""}`}>{battle.lastHit.critical && <small>CRITICAL!</small>}{battle.lastHit.amount.toLocaleString()}</span>}</div></button>)}</div>
         <div className="combat-units ally-team">{battle.allies.map((ally, index) => <div key={ally.id} data-unit={ally.id} className={`combat-unit ally-unit ${battle.active === index ? "current" : ""} ${ally.hp <= 0 ? "defeated" : ""}`}><div className="ally-ready-label">{ally.hp <= 0 ? "DOWN" : poseFor(ally.id, ally.hp) !== "idle" ? "ACTING" : battle.active === index ? "YOUR TURN" : "READY"}</div><div className="combat-unit-art">{battle.active === index && ally.hp > 0 && battle.status === "active" && <span className="turn-pointer" aria-hidden="true"><ArrowDown size={32} strokeWidth={3} /></span>}<div className="unit-ground" /><CombatSprite id={ally.id} pose={poseFor(ally.id, ally.hp)} side="ally" /><div className="model-vitals" aria-label={`${ally.name} vitals`} title={`${ally.name}: ${ally.hp.toLocaleString()} / ${ally.maxHp.toLocaleString()} HP · ${ally.energy}/100 energy`}><strong className="ally-name">{ally.name}</strong><span>HP {ally.hp.toLocaleString()} / {ally.maxHp.toLocaleString()}</span><ProgressBar value={ally.hp} max={ally.maxHp} /><div><Zap size={11} /><ProgressBar value={ally.energy} max={100} /><span>{ally.energy}/100</span></div></div></div>{ally.guard && <span className="guard-indicator"><Shield size={13} />GUARD</span>}</div>)}</div>
       </div>
       <div className="arena-bottom-line"><span>{stage.location}</span><span>SELECT AN ENEMY. MAKE YOUR MOVE.</span></div>
