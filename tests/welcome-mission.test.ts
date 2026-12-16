@@ -16,7 +16,8 @@ test("the welcome mission is immediately ready without stages, pulls or roster r
   assert.equal(result.message, "Mission complete! +3200 gems.");
 });
 
-test("an older guest save receives the bonus without resetting or replacing its progress", () => {
+test("an older guest save receives the bonus without resetting or replacing its progress", context => {
+  context.mock.method(Date, "now", () => 1800000000000);
   const state = initialState(); delete state.starterUrClaimed;
   state.gems = 123; state.pity = 34; state.totalPulls = 77;
   state.cleared = ["1-1"]; state.claimed = ["first-stage"];

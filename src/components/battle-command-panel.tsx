@@ -9,12 +9,12 @@ const icons = { attack: Swords, skill: WandSparkles, guard: Shield, ultimate: Sp
 export function BattleCommandPanel({ character, actor, targetName, locked, compact = false, onInspect, onActivate, onInspectionChange, initialCommand = "skill" }: {
   character: Character; actor: Combatant; targetName: string;
   initialCommand?: BattleCommand;
-  onInspectionChange?: (expanded: boolean) => void;
+  onInspectionChange?: (expanded: boolean, command: BattleCommand) => void;
   compact?: boolean; locked: boolean; onInspect: () => void; onActivate: (command: BattleCommand) => void;
 }) {
   const [expanded, setExpanded] = useState(false);
   const [selected, setSelected] = useState<BattleCommand>(initialCommand);
-  useEffect(() => { onInspectionChange?.(expanded && !locked); }, [expanded, locked, onInspectionChange]);
+  useEffect(() => { onInspectionChange?.(expanded && !locked, selected); }, [expanded, locked, selected, onInspectionChange]);
   // An external lock (auto combat, pause, or a pending request) also dismisses
   // inspection. Do not let the old description pop back up between attacks.
   if (locked && expanded) setExpanded(false);
