@@ -1,3 +1,4 @@
+import { deploymentSquad } from "./deployment";
 import { enemySpeed, rollInitiative } from "./initiative";
 import { campaignCredits, chapterMinimumLevel, recommendedLevel, squadAverageLevel } from "./campaign-balance";
 import { MAX_CHARACTER_LEVEL, upgradeCost } from "./leveling";
@@ -300,6 +301,9 @@ export function applyGameAction(original: GameState, input: Record<string, unkno
         if (state.battle.stageId === id) return { state, message: "Battle resumed.", pulls };
         throw new Error("Finish or retreat from your current battle first.");
       }
+      // Squad choice and battle creation are one saved action. No intermediate
+      // equip calls, partial teams, or client-supplied levels/stats are trusted.
+      state.squad = deploymentSquad(input.squad === undefined ? state.squad : input.squad, state.roster);
       // Cleared operations stay farmable, including for older saves. Validate
       // before charging energy; resuming an existing battle is never gated.
       const minimum = chapterMinimumLevel(stage.chapter);
