@@ -1413,16 +1413,16 @@
 
 /* Character punchlines land WITH damage, not on cast or enemy retaliation.
    Bounded to the victim's model; no fullscreen text, shake, or input layer. */
-.character-impact{position:absolute;left:var(--hit-origin-x,50%);top:var(--hit-origin-y,68%);width:0;height:0;z-index:12;pointer-events:none;--impact-size:1;animation:impact-envelope .76s ease-out both}
+.character-impact{position:absolute;left:var(--hit-origin-x,50%);top:var(--hit-origin-y,68%);width:0;height:0;z-index:12;pointer-events:none;--impact-size:1;animation:impact-envelope 1.4s ease-out both}
 .character-impact[data-impact-tier=skill]{--impact-size:1.12}
 .character-impact[data-impact-tier=ultimate]{--impact-size:1.25}
-.impact-emblem{position:absolute;left:-23px;top:-23px;width:46px;height:46px;filter:drop-shadow(0 0 3px #fff9);animation:impact-prop-pop .72s ease-out both}
+.impact-emblem{position:absolute;left:-23px;top:-23px;width:46px;height:46px;filter:drop-shadow(0 0 3px #fff9);animation:impact-prop-pop .95s ease-out both}
 .impact-emblem svg{display:block;width:100%;height:100%;overflow:visible}
-.impact-caption{position:absolute;left:0;top:-54px;transform:translateX(-50%) rotate(-8deg);display:block;width:max-content;max-width:155px;padding:5px 8px;border:2px solid var(--shot-accent);border-radius:3px;background:#17283ef0;color:#fff9e7;font-size:12px;font-weight:900;line-height:1.15;letter-spacing:.5px;text-align:center;box-shadow:2px 3px 0 #0b152bcc;text-shadow:1px 1px #121d2b;animation:impact-stamp .72s ease-out both}
-.impact-particle{position:absolute;left:-9px;top:-9px;width:18px;height:18px;animation:impact-debris .72s cubic-bezier(.15,.55,.32,1) both}
+.impact-caption{position:absolute;left:0;top:-54px;transform:translateX(-50%) rotate(-8deg);display:block;width:max-content;max-width:155px;padding:5px 8px;border:2px solid var(--shot-accent);border-radius:3px;background:#17283ef0;color:#fff9e7;font-size:12px;font-weight:900;line-height:1.15;letter-spacing:.5px;text-align:center;box-shadow:2px 3px 0 #0b152bcc;text-shadow:1px 1px #121d2b;animation:impact-stamp 1.35s ease-out both}
+.impact-particle{position:absolute;left:-9px;top:-9px;width:18px;height:18px;animation:impact-debris .95s cubic-bezier(.15,.55,.32,1) both}
 .impact-particle svg{display:block;width:100%;height:100%;overflow:visible}
 .impact-rings{position:absolute;inset:0}
-.impact-rings i{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:3px solid var(--shot-accent);border-radius:50%;opacity:0;animation:impact-ripple .7s ease-out both}
+.impact-rings i{position:absolute;left:-24px;top:-24px;width:48px;height:48px;border:3px solid var(--shot-accent);border-radius:50%;opacity:0;animation:impact-ripple .9s ease-out both}
 .impact-rings i:nth-child(2){animation-delay:.06s;border-style:dashed}
 [data-impact-motion=stamp] .impact-caption{border-width:3px;border-style:double;color:var(--shot-accent)}
 [data-impact-motion=glitch] .impact-emblem{animation-name:impact-glitch}
@@ -1445,3 +1445,11 @@
 .reduce-motion .character-impact,.reduce-motion .impact-caption{animation:none!important}
 .reduce-motion .impact-particle,.reduce-motion .impact-rings,.reduce-motion .impact-emblem{display:none}
 @media(prefers-reduced-motion:reduce){.character-impact,.impact-caption{animation:none!important}.impact-particle,.impact-rings,.impact-emblem{display:none}}
+
+/* Anticipation is a separate beat BEFORE dash/cast starts. Travel/contact
+   keyframes are unchanged, so the extra time can never desync HP from a hit. */
+.combat-unit.is-winding .sprite-stage .sprite-rig{animation:exchange-windup .35s ease-out both}
+@keyframes exchange-windup{0%{transform:none;filter:none}65%{transform:translateY(3px) scale(.97);filter:brightness(1.12)}100%{transform:translateY(-2px) scale(1.015);filter:brightness(1.2)}}
+.battle-screen .floating-damage{animation-duration:1.4s}
+.reduce-motion .combat-unit.is-winding .sprite-stage .sprite-rig{animation:none!important}
+@media(prefers-reduced-motion:reduce){.combat-unit.is-winding .sprite-stage .sprite-rig{animation:none!important}}

@@ -15,6 +15,7 @@ import { readFileSync } from "node:fs";
 import { join, dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { POSE_HOLD_MS, IMPACT_BEAT_MS, COUNTER_HOLD_MS } from "@/components/combat-stage";
+import { AUTO_BREATHER_MS } from "../src/lib/combat-pacing";
 import { spriteBytes, spriteRasters } from "../scripts/gen-slime-sprites.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -186,14 +187,12 @@ test("a command that does not end the round still holds for its own animation", 
   // The engine only advances the turn on the last ally's action, so most
   // commands have no round to hang the beat on. Without a hold there, the
   // buttons returned while the attack was still swinging.
-  assert.match(stage,
-    /setBeat\(true\);\s*if \(!enemyMoves\.length\) \{[\s\S]{0,900}?setTimeout\(resolve, POSE_HOLD_MS\)[\s\S]{0,300}?setBeat\(false\);/,
-    "an ordinary command hands input back mid-animation");
-  // auto-battle ticks between actions, not on top of their animations
-  const tick = stage.match(/void command\([\s\S]{0,400}?\}, (\d+)\);/);
-  assert.ok(tick, "could not find the auto-battle tick");
-  const auto = Number(tick[1]);
-  assert.ok(auto > 0 && auto < 1000, `the auto-battle tick looks wrong: ${auto}ms`);
+  assert.match(stage, /setTimeout\(resolve, IMPACT_BEAT_MS\)[\s\S]*setTimeout\(resolve, RECOVERY_MS\)[\s\S]*setBeat\(false\)/,
+    "even a command without counters must read and settle before unlocking");
+  assert.doesNotMatch(stage, /if \(!enemyMoves\.length\) \{[\s\S]{0,250}setBeat\(false\)/);
+  assert.match(stage, /\}, AUTO_BREATHER_MS\);/);
+  assert.ok(AUTO_BREATHER_MS >= 1000 && AUTO_BREATHER_MS <= 1500);
+
 });
 
 test("the answer gets to land before the player can move", () => {
@@ -204,7 +203,7 @@ test("the answer gets to land before the player can move", () => {
     `the pounce runs ${pounce}ms but input returns after ${COUNTER_HOLD_MS}ms`);
   assert.match(stage, /setTimeout\(resolve, COUNTER_HOLD_MS\)/, "the counter hold is not being waited out");
   // ...and it has to be released again, or the battle stops accepting input.
-  assert.match(stage, /await new Promise\(resolve => setTimeout\(resolve, COUNTER_HOLD_MS\)\);[\s\S]{0,200}?setBeat\(false\)/,
+  assert.match(stage, /setTimeout\(resolve, COUNTER_HOLD_MS\)[\s\S]*setTimeout\(resolve, RECOVERY_MS\)[\s\S]*setBeat\(false\)/,
     "the beat is never released after the counter");
 });
 
@@ -234,10 +233,10 @@ test("no command animation outlasts the pose hold it is given", () => {
 test("a blow and its answer are two separate beats", () => {
   // The engine returns both in one payload. Drawing them in the same frame is
   // what made the animations easy to miss.
-  assert.ok(IMPACT_BEAT_MS >= 300 && IMPACT_BEAT_MS <= 900, `IMPACT_BEAT_MS looks wrong: ${IMPACT_BEAT_MS}`);
+  assert.ok(IMPACT_BEAT_MS >= 1200 && IMPACT_BEAT_MS <= 2000, `IMPACT_BEAT_MS looks wrong: ${IMPACT_BEAT_MS}`);
   assert.match(stage, /setTimeout\(resolve, IMPACT_BEAT_MS\)/, "the beat is not being waited out");
   assert.match(stage, /nextBattle\.enemyActions/, "enemy animations must use resolved initiative slots");
-  assert.match(stage, /for \(const move of enemyMoves\)/, "enemy slots must animate in order");
+  assert.match(stage, /for \(let index = 0; index < enemyMoves.length; index\+\+\)/, "enemy slots must animate in order");
   assert.match(stage, /setBeat\(true\)/, "input should be locked while the enemies answer");
   for (const label of ["command", "enemy", "retreat"]) {
     assert.ok(stage.includes(`${label}`), `${label} should still exist`);

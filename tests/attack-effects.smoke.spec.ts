@@ -1,6 +1,7 @@
 import { test, expect } from "@playwright/test";
 import { returningPlayerState } from "./fixtures/returning-player";
 import { applyGameAction } from "../src/lib/game-engine";
+import { WINDUP_MS } from "../src/lib/combat-pacing";
 import { attackEffects, type AttackEffectId, type ImpactCommand } from "../src/lib/attack-effects";
 const base = process.env.TEST_BASE_URL || "http://localhost:3000";
 
@@ -32,6 +33,7 @@ for (const width of [1440, 390]) {
       await page.clock.pauseAt(await page.evaluate(() => Date.now() + 10));
       const count = actions;
       await page.getByRole("button", { name: `Activate ${command}`, exact: true }).click();
+      await page.clock.runFor(WINDUP_MS);
       await expect.poll(() => actions).toBe(count + 1);
       await page.clock.runFor(300);
       await expect(page.locator(".character-impact")).toHaveCount(0);
@@ -76,14 +78,14 @@ test("heals and guard have no hostile punchline; reduced motion keeps only a sta
   for (const command of ["skill", "guard"]) {
     await page.locator(`.inspect-command.${command}`).click();
     await page.getByRole("button", { name: `Activate ${command}`, exact: true }).click();
-    await page.clock.runFor(500);
+    await page.clock.runFor(WINDUP_MS + 500);
     await expect(page.locator(".character-impact")).toHaveCount(0);
     await page.clock.runFor(5000);
   }
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.locator(".inspect-command.attack").click();
   await page.getByRole("button", { name: "Activate attack", exact: true }).click();
-  await page.clock.runFor(500);
+  await page.clock.runFor(WINDUP_MS + 500);
   const effect = page.locator(".character-impact");
   await expect(effect).toHaveCount(1);
   await expect(effect).toHaveCSS("animation-name", "none");
