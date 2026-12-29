@@ -24,6 +24,8 @@ jobs:
     env:
       VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
       PROJECT_NAME: gachadebtgame
+      # Deliberately closed at the operator's request. Set to "off" to reopen.
+      MAINTENANCE_MODE: "on"
       # The stable production domain. Verification must use this, never the
       # per-deployment URL that `vercel deploy` prints: those throwaway URLs
       # answer 404 DEPLOYMENT_NOT_FOUND (that false failure is what turned runs
@@ -101,6 +103,7 @@ jobs:
               echo "skipped $1 (empty)"
             fi
           }
+          set_env MAINTENANCE_MODE "$MAINTENANCE_MODE"
           set_env APP_URL "https://$PRODUCTION_DOMAIN"
           set_env DATABASE_URL "$SUPABASE_DATABASE_URL"
           set_env DIRECT_URL "$SUPABASE_SESSION_URL"
@@ -124,6 +127,19 @@ jobs:
           DEPLOYMENT_URL: ${{ steps.deploy.outputs.url }}
         run: |
           URL="https://$PRODUCTION_DOMAIN"
+          if [ "$MAINTENANCE_MODE" = "on" ]; then
+            echo "Verifying the maintenance gate on $URL"
+            curl --silent --show-error --max-time 20 "$URL/api/status" -o /tmp/maintenance-status.json
+            node -e 'const s=JSON.parse(require("fs").readFileSync("/tmp/maintenance-status.json","utf8")); if(s.maintenance!==true) process.exit(1)'
+            CODE=$(curl --silent --show-error --max-time 20 -o /tmp/maintenance-home.html -w '%{http_code}' "$URL/")
+            [ "$CODE" = "503" ] || { echo "Expected maintenance homepage 503, got $CODE"; exit 1; }
+            grep -q 'THE KITCHEN IS UNDER MAINTENANCE' /tmp/maintenance-home.html
+            CODE=$(curl --silent --show-error --max-time 20 -o /tmp/maintenance-health.json -w '%{http_code}' "$URL/api/health")
+            [ "$CODE" = "503" ] || { echo "Expected maintenance health 503, got $CODE"; exit 1; }
+            node -e 'const s=JSON.parse(require("fs").readFileSync("/tmp/maintenance-health.json","utf8")); if(s.maintenance!==true) process.exit(1)'
+            echo "Maintenance verified: notice is public, game is closed."
+            exit 0
+          fi
           echo "Verifying $URL/api/health (deployment: $DEPLOYMENT_URL)"
           for i in $(seq 1 30); do
             HEALTH=$(curl -s -m 10 "$URL/api/health" || true)
